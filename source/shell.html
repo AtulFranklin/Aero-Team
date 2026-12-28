@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aero Team</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.4 -apple-system,Helvetica,Arial,sans-serif;color:#ddd}
+#c{position:absolute;inset:0;margin:auto;width:100vw;height:100vh;display:block;object-fit:contain;cursor:grab;touch-action:none}
+#msg{position:absolute;left:0;right:0;top:45%;text-align:center;letter-spacing:.08em;white-space:pre-wrap}
+#hint{position:absolute;left:14px;bottom:10px;opacity:.75;text-shadow:0 1px 2px #000;transition:opacity 1.5s;pointer-events:none}
+#hg,#hs,#tag,#ui{display:none;position:absolute;pointer-events:none}
+#hg{right:1.6vh;bottom:1.6vh}
+#hs{left:1.6vh;top:1.6vh}
+#tag{left:50%;bottom:2.2vh;transform:translateX(-50%);padding:.45em 1.1em;border-radius:1.2em;background:rgba(9,11,14,.62);color:#fff;white-space:nowrap}
+#map,#race,#ask,#big,#card{display:none;position:absolute;pointer-events:none}
+#map{left:1.6vh;bottom:1.6vh}
+#race{left:50%;top:1.6vh;transform:translateX(-50%);gap:1.4em;align-items:baseline;padding:.4em 1.4em;border-radius:1.4em;background:rgba(9,11,14,.62);color:#fff;font-size:clamp(13px,2.3vh,24px);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+#pos{font-size:1.5em;color:#f5b81c}
+#ask{left:50%;bottom:7.6vh;transform:translateX(-50%);padding:.45em 1.1em;border-radius:1.2em;background:rgba(9,11,14,.62);color:#fff;white-space:nowrap}
+#big{left:0;right:0;top:24%;text-align:center;font-size:22vh;line-height:1;font-weight:700;color:#f5b81c;text-shadow:0 .04em .2em rgba(0,0,0,.6)}
+#card{left:50%;top:14%;transform:translateX(-50%);padding:.9em 2em;border-radius:.8em;background:rgba(9,11,14,.72);color:#ddd;text-align:center;white-space:pre-line;font-size:clamp(13px,2vh,20px)}
+#card::first-line{font-size:2em;font-weight:700;color:#f5b81c}
+#dark{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+#ui{inset:0;pointer-events:auto;align-items:center;justify-content:center;background:rgba(6,8,10,.62);font-size:clamp(11px,1.72vh,17px)}
+#ui.ini{background:linear-gradient(rgba(6,8,10,.45),rgba(6,8,10,.82))}
+#ui>div{max-width:94vw;max-height:96vh;overflow:auto;padding:1.4em 2.2em;box-sizing:border-box;text-align:center}
+#ui h1{margin:0;font-size:3.1em;line-height:1.1;letter-spacing:.04em;color:#fff}
+#ui .sub{margin:.3em 0 1.2em;opacity:.85;letter-spacing:.14em;text-transform:uppercase;font-size:.88em;color:#f5b81c}
+#ui h2{margin:0 0 .5em;font-size:1.05em;letter-spacing:.1em;text-transform:uppercase;color:#f5b81c}
+#ui .cols{display:flex;gap:3.2em;justify-content:center;flex-wrap:wrap;text-align:left}
+#ui table{border-collapse:collapse}
+#ui td,#ui th{padding:.13em .7em .13em 0;font-weight:400;text-align:left}
+#ui td:first-child{color:#fff;font-weight:600;white-space:nowrap;padding-right:1.3em}
+#paints{display:flex;gap:.55em;justify-content:center;align-items:center;margin:1.0em 0 .1em;flex-wrap:wrap}
+#paints button{width:1.9em;height:1.9em;padding:0;margin:0;border-radius:50%;border:2px solid rgba(255,255,255,.28);cursor:pointer;transition:transform .12s,border-color .12s}
+#paints button.on{border-color:#fff;transform:scale(1.18);box-shadow:0 0 12px rgba(255,255,255,.45)}
+#drives,#cars,#rivals{display:flex;gap:.55em;justify-content:center;align-items:center;margin:.6em 0 .1em;flex-wrap:wrap}
+#drives button,#cars button,#rivals button{font:inherit;font-size:.88em;font-weight:600;letter-spacing:.04em;color:#ddd;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.22);border-radius:1.4em;padding:.34em 1.1em;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+#drives button.on,#cars button.on{background:#f5b81c;color:#111;border-color:#f5b81c;box-shadow:0 0 12px rgba(245,184,28,.35)}
+#races{margin-top:1.1em}#rivals small{margin-left:.7em;font-weight:400;color:#f5b81c}#ui #mine{margin:1.1em 0 .5em}#races p{margin:.2em 0 .5em;opacity:.85}
+#res{display:none;margin:0 0 1.4em;padding:1em 1.4em;border-radius:.8em;background:rgba(255,255,255,.07)}
+#res table{margin:0 auto}#res th,#res td{padding:.2em 1.1em;text-align:right}#res td{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}#res p{margin:.7em 0 0}
+#ui .bt{margin-top:1.3em}
+#ui .bt button{font:inherit;font-size:1.15em;font-weight:600;color:#111;background:#f5b81c;border:0;border-radius:.5em;padding:.6em 2em;margin:0 .4em;cursor:pointer}
+#ui .bt button+button{color:#fff;background:rgba(255,255,255,.16)}
+#ui button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="msg">loading…</div>
+<div id="hint">W Throttle - S Brake - A/D Steer - G Car - T AWD/RWD - C Camera - N Traffic - H Horn - R Reset</div>
+<div id="dark"></div><canvas id="map"></canvas><div id="race"><span id="pos"></span><span id="left"></span><span id="gap"></span></div><div id="big"></div><div id="card"></div><div id="ask"></div>
+<canvas id="hg"></canvas><canvas id="hs"></canvas><div id="tag"></div>
+<div id="ui"><div>
+<h1>Aero Team</h1>
+<p class="sub" id="spec">Eight cars, one open world</p>
+<div id="res"></div>
+<div class="cols">
+<div><h2>Keyboard</h2><table>
+<tr><td>W or Up</td><td>Throttle</td></tr>
+<tr><td>S or Down</td><td>Brake / Reverse</td></tr>
+<tr><td>A D or Left/Right</td><td>Steer</td></tr>
+<tr><td>Space</td><td>Handbrake</td></tr>
+<tr><td>C</td><td>Cycle Camera</td></tr>
+<tr><td>V (hold)</td><td>Look Back</td></tr>
+<tr><td>H</td><td>Horn, Twice to Challenge a Racer</td></tr>
+<tr><td>R</td><td>Repair, Reset to Road</td></tr>
+<tr><td>Esc</td><td>Pause / Menu</td></tr>
+</table></div>
+<div><h2>Gamepad</h2><table>
+<tr><td>Right Trigger</td><td>Throttle</td></tr>
+<tr><td>Left Trigger</td><td>Brake / Reverse</td></tr>
+<tr><td>Left Stick</td><td>Steer</td></tr>
+<tr><td>A</td><td>Handbrake</td></tr>
+<tr><td>Y</td><td>Cycle Camera</td></tr>
+<tr><td>RB (hold)</td><td>Look Back</td></tr>
+<tr><td>B</td><td>Horn, Twice to Challenge a Racer</td></tr>
+<tr><td>X</td><td>Repair, Reset to Road</td></tr>
+<tr><td>Start</td><td>Pause / Menu</td></tr>
+</table></div>
+<div><h2>Tools &amp; Modes</h2><table>
+<tr><td>P</td><td>Cycle Factory Paint</td></tr>
+<tr><td>G</td><td>Next Car</td></tr>
+<tr><td>T</td><td>Switch AWD / RWD</td></tr>
+<tr><td>N</td><td>Traffic and People: Off / Normal / Busy</td></tr>
+<tr><td>M</td><td>Mute / Unmute Audio</td></tr>
+<tr><td>J</td><td>Performance HUD</td></tr>
+<tr><td>B</td><td>Benchmark (60 s Demo)</td></tr>
+<tr><td>F</td><td>Watch AI Showcase Lap</td></tr>
+<tr><td>1 to 6</td><td>Studio Camera Poses</td></tr>
+<tr><td>Mouse Drag</td><td>Pan / Orbit View</td></tr>
+<tr><td>Scroll / Dbl-Click</td><td>Zoom / Reset View</td></tr>
+<tr><td colspan="2" style="font-weight:400;color:#ddd;opacity:.75;padding-top:.5em">6-speed automatic, AWD or RWD</td></tr>
+</table></div>
+</div>
+<div id="races"><h2>Races</h2>
+<p>Pull up to a sports car with a gold marker and honk twice, or pick a rival. First to the finish wins.</p>
+<div id="rivals"></div></div>
+<h2 id="mine">Your Car</h2>
+<div id="cars"></div>
+<div id="paints"></div>
+<div id="drives"></div>
+<div class="bt"><button id="b0">Drive</button><button id="b1">Benchmark</button><button id="b2">Quit Race</button></div>
+</div></div>
+<script>
+/*__CODE__*/
+</script>
+</body>
+</html>
