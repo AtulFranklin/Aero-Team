@@ -33,10 +33,10 @@ run(`
 {
   const o = run(`(() => {
     const C = CIRCUIT, out = { nan: 0, off: 0, wall: 0, touch: 0, jump: 0, yaw: 0, top: 0, laps: 0, out: [99, 0], stands: [99, 0], stops: 0, passes: 0, lapT: [], spread: [] };
-    stand(400, -30); circuitStep(); const last = C.cars.map(() => 0), was = C.cars.map(c => c.pit), t0 = performance.now(), N = 60 * 60 * 14; const gap = new Float64Array(121);
+    stand(400, -30); circuitStep(); const last = C.cars.map(() => 0), was = C.cars.map(c => c.pit), t0 = performance.now(), N = 60 * 60 * 14; const gap = new Float64Array(400);
     for (let i = 0; i < N; i++) {
       circuitStep(); const run = C.cars.filter(c => c.pit !== PIT.STAND);
-      out.out = [Math.min(out.out[0], run.length), Math.max(out.out[1], run.length)]; out.stands = [Math.min(out.stands[0], 11 - run.length), Math.max(out.stands[1], 11 - run.length)];
+      out.out = [Math.min(out.out[0], run.length), Math.max(out.out[1], run.length)]; out.stands = [Math.min(out.stands[0], C.cars.length - run.length), Math.max(out.stands[1], C.cars.length - run.length)];
       for (const c of C.cars) {
         if (!Number.isFinite(c.x + c.y + c.z + c.yaw + c.drv.u)) out.nan++; if (c.hit) out.hit = (out.hit || 0) + 1;
         const r = fromLine(c.s), step = Math.hypot(c.x - c.px, c.z - c.pz); if (step > c.drv.u / 60 * 1.7 + 0.03) { out.jump++; out.at = [c.k, r | 0, step.toFixed(2), c.drv.u.toFixed(1), c.pit]; } if (Math.abs(wrapPi(c.yaw - c.pyaw)) > 0.12) out.yaw++;
@@ -44,8 +44,8 @@ run(`
         out.top = Math.max(out.top, c.drv.u); if (was[c.k - TF_MAX] === PIT.IN && c.pit === PIT.STAND) out.stops++; was[c.k - TF_MAX] = c.pit;
         const q = c.k - TF_MAX; if (r > 0 && r < 60 && i - last[q] > 1200) { if (last[q] && !c.pit) out.lapT.push((i - last[q]) / 60); last[q] = i; out.laps++; }
       }
-      if (i % 20 === 0) { for (let a = 0; a < 11; a++) for (let b = a + 1; b < 11; b++) if (boxesTouch(C.cars[a], C.cars[b])) { out.touch++; out.who = [C.cars[a].k, C.cars[b].k, fromLine(C.cars[a].s) | 0, C.cars[a].d.toFixed(1), C.cars[b].d.toFixed(1), C.cars[a].pit, C.cars[b].pit]; }
-for (let a = 0; a < 11; a++) for (let b = a + 1; b < 11; b++) { const A = C.cars[a], B = C.cars[b], g = lapGap(A.s, B.s), k = a * 11 + b; if (A.pit || B.pit || Math.abs(g) > 60) { gap[k] = 0; continue; } if (gap[k] * g < 0) out.passes++; if (Math.abs(g) > 3) gap[k] = g; } }
+      if (i % 20 === 0) { for (let a = 0; a < C.cars.length; a++) for (let b = a + 1; b < C.cars.length; b++) if (boxesTouch(C.cars[a], C.cars[b])) { out.touch++; out.who = [C.cars[a].k, C.cars[b].k, fromLine(C.cars[a].s) | 0, C.cars[a].d.toFixed(1), C.cars[b].d.toFixed(1), C.cars[a].pit, C.cars[b].pit]; }
+for (let a = 0; a < C.cars.length; a++) for (let b = a + 1; b < C.cars.length; b++) { const A = C.cars[a], B = C.cars[b], g = lapGap(A.s, B.s), k = a * 20 + b; if (A.pit || B.pit || Math.abs(g) > 60) { gap[k] = 0; continue; } if (gap[k] * g < 0) out.passes++; if (Math.abs(g) > 3) gap[k] = g; } }
     }
     out.ms = (performance.now() - t0) / N; return out;
   })()`);
@@ -53,7 +53,7 @@ for (let a = 0; a < 11; a++) for (let b = a + 1; b < 11; b++) { const A = C.cars
   check('the field laps for 14 minutes without trouble', !o.nan && !o.off && !o.wall && !o.jump && !o.yaw && !o.hit, JSON.stringify({ ...o, lapT: undefined, spread: undefined }));
   check('cars never drive into each other', o.touch < 6, o.touch);
   check('racing pace', L.length > 15 && Math.min(...L) > 105 && Math.max(...L) < 220 && o.top > 55, `${L.length} laps, ${Math.min(...L).toFixed(0)}..${Math.max(...L).toFixed(0)} s, top ${(o.top * 3.6).toFixed(0)} km/h`);
-  check('some race, some stand in the pits, places change', o.out[0] >= 4 && o.out[1] <= 7 && o.stands[0] >= 4 && o.stops > 3 && o.passes > 5, `${o.out} on track, ${o.stops} stops, ${o.passes} changes of place`);
+  check('some race, some stand in the pits, places change', o.out[0] >= 7 && o.out[1] <= 9 && o.stands[0] >= 4 && o.stops > 3 && o.passes > 5, `${o.out} on track, ${o.stops} stops, ${o.passes} changes of place`);
   check('costs next to nothing', o.ms < 0.15, `${o.ms.toFixed(3)} ms per step`);
 }
 {
@@ -70,6 +70,23 @@ for (let a = 0; a < 11; a++) for (let b = a + 1; b < 11; b++) { const A = C.cars
     while (c.hit && t < 60 * 60) { VEH.vx = 0; circuitStep(); far = Math.max(far, Math.abs(c.d) - rail(c)); t++; if (t === 1200) R.cam.fwd = [-1, 0, 0], R.cam.pos = [c.x - 50, 3, c.z]; } out.t = t / 60; out.d = c.d; out.over = far; for (let i = 0; i < 60 * 25; i++) circuitStep(); out.u = c.drv.u; out.ok = !c.hit && Math.abs(c.d) < TRK.hw || !!c.pit; return out;
   })()`);
   check('a car that was hit slides, stops inside the rails and drives on', h.ok && h.t > 2 && h.t < 40 && h.over < 1.5, JSON.stringify(h));
+}
+{
+  // company: the player drives with real physics and pedals, careful to fast, and looks ahead like the chase camera
+  const o = run(`[0.55, 0.7, 0.85, 1].map(share => {
+    const C = CIRCUIT, V = VEH, out = { share, sight: new Array(14).fill(0), hits: 0, popped: 0, passes: 0 }, keep = AI.vt; C.on = C.full = false; C.duel = 0; C.cars.forEach(c => (c.hit = false));
+    vehicleReset(330, -3, 0); const eye = () => { R.cam.pos = [V.x - Math.cos(V.yaw) * 5.5, V.y + 1.6, V.z - Math.sin(V.yaw) * 5.5]; R.cam.fwd = [Math.cos(V.yaw), 0, Math.sin(V.yaw)]; }; const slow = keep.map(v => v * share), was = new Map(), put = circuitPut; eye(); circuitStep();
+    circuitPut = (c, s, u) => { put(c, s, u); if (c.pit) return; const dx = c.x - R.cam.pos[0], dz = c.z - R.cam.pos[2], d = Math.hypot(dx, dz); if (d < 300 && dx * R.cam.fwd[0] + dz * R.cam.fwd[2] > d * 0.5) out.popped++; };
+    for (let i = 0; i < 60 * 260; i++) {
+      AI.vt = slow; const k = aiKeys(i / 60); AI.vt = keep; vehicleStep(k); vehicleStep(k); eye(); const n0 = V.hits; circuitStep(); if (V.hits > n0) out.hits++;
+      if (i < 60 * 15 || C.duel < 4) continue; let n = 0; for (const c of C.cars) { if (c.pit === PIT.STAND) continue; const g = lapGap(V.s, c.s); if (g > -60 && g < 300) n++; if (Math.abs(g) < 40 && Math.abs(g) > 3) { if (was.get(c) * g < 0) out.passes++; was.set(c, g); } else if (Math.abs(g) > 40) was.delete(c); } out.sight[n]++;
+    }
+    circuitPut = put; const T = out.sight.reduce((a, b) => a + b); out.empty = out.sight[0] / T; out.three = out.sight.slice(3).reduce((a, b) => a + b, 0) / T; out.sight = out.sight.map(x => Math.round((x / T) * 100)).join(' '); return out;
+  })`);
+  for (const q of o) console.log('     ' + JSON.stringify({ ...q, empty: +q.empty.toFixed(3), three: +q.three.toFixed(2) }));
+  check('a player on track always has company', o.every(q => q.empty < 0.05 && q.three > 0.8));
+  check('they race the player and rarely touch', o.every(q => q.hits <= 4 && q.passes > 3));
+  check('nobody appears out of thin air in front of the camera', o.every(q => q.popped === 0));
 }
 {
   const o = run(`(() => {

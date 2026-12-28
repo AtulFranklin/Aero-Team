@@ -126,7 +126,7 @@ function sndCore(sr) {
     const wg = Math.min(0.45, wv * wv * 0.30) * (0.75 + 0.5 * gust) * (view === 1 ? 1.15 : 0.75), wf = svfF(110 + 4.5 * lsp, F[31]);
     F[30] = F[33] = wf; F[32] = F[35] = wg;
     svf(wA, L2, m, 10, 0, 0); svf(wB, R2, m, 11, 0, 0);
-    const rv = spd / 45; F[36] = svfF(95 + 3.2 * spd, F[37]); F[38] = Math.min(0.24, Math.pow(rv, 1.1) * 0.14) * dg;
+    const rv = spd / 45; F[36] = svfF(95 + 3.2 * spd, F[37]); F[38] = Math.min(0.24, Math.pow(rv, 1.1) * 0.14) * dg * (eng.hushed((fl >> 4) & 7) ? 2.2 : 1);   // no engine to cover the tyres, so they carry the ride
     for (let i = 0; i < m; i++) t1[i] = wA[i] - wB[i]; svf(t1, cb, m, 12, 0, 0);
     const loo = st[LOO] += (ctl[7] * 0.001 - st[LOO]) * K50;
     if (loo > 0.003) { F[41] = loo * 0.5 * dg; svf(wB, cb, m, 13, 1, 1); const dn = 0.004 + 0.02 * loo; for (let i = 0; i < m; i++) t2[i] = (wA[i] > 1 - dn ? 1 : 0) * loo * 3; F[44] = dg; svf(t2, cb, m, 14, 1, 1); }

@@ -1,18 +1,22 @@
 // life on the circuit: a small field of the raceable cars on the racing line, more of them standing in the pit boxes.
 // everybody drives, stops and leaves again. free roam only, traffic off empties the track too.
 // the bodies are the shared ones of the traffic, and the whole field sleeps while the player is far away
-const CIRCUIT_CARS = 11;
+const CIRCUIT_CARS = 13;
 const CT = {
-  out: 6, // cars on track at the start, the others stand in their boxes
-  least: 5, // never fewer or more on track
-  most: 7,
+  out: 8, // cars on track at the start, the others stand in their boxes
+  least: 7, // never fewer or more on track
+  most: 9,
   pace: [0.9, 1.02], // share of the ideal speed
-  pack: 0.05, // help for the ones behind, rest for the leader
-  tow: 45, // metres behind another car that count as close
+  ahead: [30, 66, 120], // metres to the player, one car settles at each, the rest race on alone
+  behind: [-24, -58],
+  grip: [0.4, 1.1], // slowest and fastest share of the ideal speed around the player
+  attack: 13, // seconds between two attacks from behind
+  pair: 24, // nobody racing the player: pairs spread over the lap, metres inside a pair
   stop: [20, 60], // seconds in the box
   laps: [1, 3], // laps between two stops
   room: 1.35, // kept free along the edge of the asphalt
-  wide: 2.2, // side distance that lets two cars pass
+  wide: 2.2, // side distance that lets two cars pass, and what the player gets
+  berth: 2.8,
   brake: 8.5,
   lane: 11.6, // pit lane axis and boxes, metres right of the track axis
   box: 15.2,
@@ -25,7 +29,16 @@ const CT = {
 // stations of the pit lane, metres from the start line
 const PITS = { off: -215, in0: -145, in1: -88, slow: -100, free: 196, out0: 206, out1: 262, on: 330, first: -61.5, gap: 14 };
 const PIT = { NONE: 0, IN: 1, STAND: 2, LEAVE: 3 };
-const CIRCUIT = { cars: [], on: false, full: false, tick: 0, rng: null }; // on = awake, full = everybody has a place
+const CIRCUIT = {
+  cars: [],
+  on: false, // awake
+  full: false, // everybody has a place
+  tick: 0,
+  rng: null,
+  duel: 0, // seconds the player has been racing along, up to 4
+  share: 0.8, // of the ideal speed the player drives
+  mood: 0, // time to the next attack
+};
 const _cp = new Float64Array(5),
   _cl = new Float64Array(4);
 
@@ -78,6 +91,9 @@ function circuitInit() {
         laps: 0,
         wait: 0,
         hold: 1e9, // speed allowed by whoever is ahead
+        band: 0.9, // share of the ideal speed it drives now, and the one it goes for
+        aim: 0.9,
+        push: 0, // seconds left of an attack
         ratio: 1, // track metres per metre driven
         bank: 0,
         skew: 0, // heading left over from a crash
@@ -85,7 +101,7 @@ function circuitInit() {
     );
 }
 const span = r => lerp(r[0], r[1], CIRCUIT.rng());
-// everybody back to a clean start: a loose pack on track, the rest in the boxes
+// everybody back to a clean start: pairs all round the lap, the rest in the boxes
 function circuitFill() {
   CIRCUIT.cars.forEach((c, i) => {
     const paint = CAR_PAINTS[(i * 3 + 1) % CAR_PAINTS.length].rgb,
@@ -94,7 +110,7 @@ function circuitFill() {
     c.pit = run ? PIT.NONE : PIT.STAND;
     c.laps = Math.round(span(CT.laps));
     c.wait = span(CT.stop) * (i - CT.out + 1) * 0.6;
-    circuitPut(c, run ? 1500 - i * 38 : c.box, run ? 30 : 0);
+    circuitPut(c, run ? pairSpot(i) : c.box, run ? 30 : 0);
   });
 }
 function circuitPut(c, s, u) {
@@ -106,7 +122,7 @@ function circuitPut(c, s, u) {
   Object.assign(c.drv, { u, thr: 0, gear: 1, rpm: c.spec.idle, boost: 0, shift: 0 });
   c.hold = 1e9;
   c.ratio = 1;
-  c.idle = c.hidden = 0;
+  c.idle = c.hidden = c.push = 0;
   trackPos(c.s - c.L / 2, circuitBase(c, c.s), _cp);
   c.rx = _cp[0];
   c.rz = _cp[2];
@@ -128,6 +144,8 @@ function circuitStep() {
   }
   if (!on) return;
   C.tick++;
+  duelWatch(TF_DT);
+  if (C.tick % 15 === 1) circuitCompany();
   for (const c of C.cars) {
     carKeep(c);
     if (c.hit) circuitSlide(c);
@@ -137,31 +155,33 @@ function circuitStep() {
 }
 
 // ---------- others around ----------
-// calls fn(gap, side, speed) for every car in reach on the same strip of road, the player included
+// calls fn(gap, side, speed, side room it needs) for every car in reach on the same strip of road, the player included
 function circuitAround(c, reach, fn) {
   for (const o of CIRCUIT.cars) {
     const g = lapGap(c.s, o.s);
-    if (o !== c && g > -8 && g < reach) fn(g, o.d, o.hit ? 0 : o.drv.u);
+    if (o !== c && g > -8 && g < reach) fn(g, o.d, o.hit ? 0 : o.drv.u, CT.wide);
   }
   const V = VEH;
   if (Math.abs(V.d) > 20) return;
   const g = lapGap(c.s, V.s);
-  if (g > -8 && g < reach) fn(g, V.d, Math.max(0, V.vx));
+  if (g > -8 && g < reach) fn(g, V.d, Math.max(0, V.vx), CT.berth);
 }
 // picks a side for the next moments and how fast it may be driven
 function circuitPlan(c) {
   const u = c.drv.u,
     reach = 14 + u * 2.6,
-    free = Math.max(u, Math.min(u + 6, lapVal(AI.vt, c.s + u * 0.5) * c.pace * packPace(c))), // what it would drive alone
+    free = Math.max(u, Math.min(u + 6, lapVal(AI.vt, c.s + u * 0.5) * c.band)), // what it would drive alone
     lim = TRK.hw - CT.room;
   let best = 1e9;
   if (inPits(c)) c.goal = 0;
   else
     for (const want of [0, 2.4, -2.4, 4.6, -4.6, 7, -7]) {
       let cost = Math.abs(want) * 0.22 + Math.abs(want - c.goal) * 0.16;
-      circuitAround(c, reach, (g, d, v) => {
+      circuitAround(c, reach, (g, d, v, wide) => {
         const at = clamp(circuitBase(c, c.s + Math.max(0, g)) + want, -lim, lim);
-        if (Math.abs(at - d) > CT.wide) return;
+        const through = Math.abs(g) < 9 && (at - d) * (c.d - d) < 0; // the way there leads through a car alongside
+        if (through) cost += 9;
+        if (Math.abs(at - d) > wide) return;
         if (Math.abs(g) < 7) cost += 7;
         else if (g > 0 && free > v) cost += 5 / (0.5 + (g - 6) / (free - v));
       });
@@ -171,23 +191,78 @@ function circuitPlan(c) {
       }
     }
   c.hold = 1e9;
-  circuitAround(c, reach, (g, d, v) => {
-    if (g < 1.5 || Math.abs(d - c.d) > (inPits(c) && v > 0.1 ? 3.3 : CT.wide - 0.2)) return; // nobody squeezes past a car that turns into its box
+  circuitAround(c, reach, (g, d, v, wide) => {
+    if (g < 1.5 || Math.abs(d - c.d) > (inPits(c) && v > 0.1 ? 3.3 : wide - 0.2)) return; // nobody squeezes past a car that turns into its box
     c.hold = Math.min(c.hold, Math.sqrt(v * v + 2 * CT.brake * 0.6 * Math.max(0, g - 6.5)));
   });
 }
-// a bit faster at the back, a bit slower in front, so the field stays together
-function packPace(c) {
-  let ahead = 1e9,
-    behind = 1e9;
-  for (const o of CIRCUIT.cars) {
-    if (o === c || o.pit || o.hit) continue;
-    const g = lapPos(o.s - c.s);
-    ahead = Math.min(ahead, g);
-    behind = Math.min(behind, TRK.L - g);
+
+// ---------- company ----------
+// place of runner i while nobody races along: pairs spread evenly, the first one is about to come past the player
+const pairSpot = i => VEH.s - 260 + ((i >> 1) * TRK.L) / Math.ceil(CT.out / 2) - (i & 1) * CT.pair;
+const runners = () => CIRCUIT.cars.filter(c => !c.pit && !c.hit);
+// is the player driving along on the asphalt
+function duelWatch(dt) {
+  const C = CIRCUIT,
+    V = VEH,
+    u = Math.hypot(V.vx, V.vy),
+    along = Math.abs(V.d) < TRK.hw + 2 && u > 9 && Math.cos(V.yaw) * lapVal(TRK.tx, V.s) + Math.sin(V.yaw) * lapVal(TRK.tz, V.s) > 0.3;
+  C.duel = clamp(C.duel + (along ? dt : -dt * 0.5), 0, 4);
+  if (along) C.share += (clamp(u / Math.max(8, lapVal(AI.vt, V.s)), CT.grip[0], CT.grip[1]) - C.share) * dt * 0.7;
+}
+// how hard everybody drives: around the player, or in even pairs
+function circuitCompany() {
+  const C = CIRCUIT,
+    L = runners();
+  if (C.duel < 1) {
+    L.forEach((c, i) => {
+      const lead = i & 1 ? L[i - 1] : L[0],
+        want = i & 1 ? -CT.pair : ((i >> 1) * TRK.L) / Math.ceil(L.length / 2);
+      c.aim = 0.93 + (i ? clamp((want - lapGap(lead.s, c.s) + (i & 1 ? 0 : TRK.L * (want > TRK.L / 2 && lapGap(lead.s, c.s) < 0 ? -1 : 0))) / 900, -0.07, 0.07) : 0);
+    });
+    return;
   }
-  if (ahead > 1500) return behind > 25 ? 1 - CT.pack : 1;
-  return ahead > CT.tow ? 1 + CT.pack : 1 + CT.pack / 2;
+  const gap = c => lapGap(VEH.s, c.s),
+    front = L.filter(c => gap(c) >= 0).sort((a, b) => gap(a) - gap(b)),
+    rear = L.filter(c => gap(c) < 0).sort((a, b) => gap(b) - gap(a));
+  for (const [list, spots] of [
+    [front, CT.ahead],
+    [rear, CT.behind],
+  ])
+    list.forEach((c, i) => {
+      const spot = c.push > 0 ? CT.ahead[1] : spots[i];
+      if (spot === undefined) c.aim = c.pace;
+      else c.aim = clamp(C.share + (spot - gap(c)) * 0.0045 + (c.pace - 0.96) * 0.4, ...CT.grip);
+    });
+  if ((C.mood -= 0.25) < 0 && rear.length) {
+    C.mood = CT.attack * (0.7 + C.rng() * 0.6);
+    rear[Math.min(rear.length - 1, Math.floor(C.rng() * 2))].push = 9;
+  }
+  circuitGather(front, rear, gap);
+}
+// cars that lost touch come back where the player cannot see it
+function circuitGather(front, rear, gap) {
+  const close = (l, m) => l.filter(c => Math.abs(gap(c)) < m).length,
+    lone = [...front.filter(c => gap(c) > 750), ...rear.filter(c => gap(c) < -260)].pop() || (close(front, 750) < 2 && rear.length > 3 ? rear[rear.length - 1] : null);
+  if (!lone || !unseenSpot(lone.s)) return;
+  const want = close(front, 420) < 3 ? 1 : close(rear, 260) < 2 ? -1 : 0;
+  for (let g = want > 0 ? 110 : 75; want && g < 700; g += 18) {
+    const s = VEH.s + g * want;
+    if (!unseenSpot(s) || CIRCUIT.cars.some(c => c !== lone && Math.abs(lapGap(c.s, s)) < 24)) continue;
+    const r = fromLine(lapPos(s));
+    if (r > PITS.off && r < PITS.on && CIRCUIT.cars.some(c => c.pit === PIT.LEAVE)) continue;
+    circuitPut(lone, s, lapVal(AI.vt, s) * clamp(CIRCUIT.share, 0.5, 1));
+    lone.band = lone.aim = clamp(CIRCUIT.share, ...CT.grip);
+    return;
+  }
+}
+// outside the picture, or too far away to notice
+function unseenSpot(s) {
+  trackPos(s, 0, _cp);
+  const dx = _cp[0] - R.cam.pos[0],
+    dz = _cp[2] - R.cam.pos[2],
+    d = Math.hypot(dx, dz);
+  return d > 330 || (d > 40 && dx * R.cam.fwd[0] + dz * R.cam.fwd[2] < d * 0.35);
 }
 
 // ---------- driving ----------
@@ -201,7 +276,7 @@ function circuitWant(c) {
   const u = c.drv.u,
     r = fromLine(c.s),
     P = PITS;
-  let v = Math.min(lapVal(AI.vt, c.s + u * 0.12) * c.pace * packPace(c), c.hold);
+  let v = Math.min(lapVal(AI.vt, c.s + u * 0.12) * c.band, c.hold);
   if (Math.abs(c.side) > 1.5) v *= 0.97;
   if (!c.pit || r > P.free) return v;
   if (r < P.slow) return c.pit === PIT.IN && r > -1200 ? Math.min(v, Math.sqrt(CT.limit * CT.limit + 2 * 6 * (P.slow - r))) : v;
@@ -218,6 +293,8 @@ function circuitDrive(c) {
     if (c.wait < 0 && (CIRCUIT.tick + c.k) % 30 === 0 && onTrack() < CT.most && laneFree(c)) c.pit = PIT.LEAVE;
     return;
   }
+  c.push = Math.max(0, c.push - dt);
+  c.band += clamp((c.pit ? 0.95 : c.aim) - c.band, -0.3 * dt, 0.3 * dt);
   if ((CIRCUIT.tick + c.k) % 6 === 0) circuitPlan(c);
   const want = circuitWant(c),
     u = D.u;
@@ -247,12 +324,12 @@ function circuitDrive(c) {
 // side by side: both make room, the one behind lifts
 function circuitElbows(c, dt) {
   if (inPits(c)) return;
-  circuitAround(c, 7, (g, d, v) => {
+  circuitAround(c, 8, (g, d, v, wide) => {
     const lat = c.d - d;
-    if (Math.abs(g) > 6 || Math.abs(lat) > 2.3) return;
-    c.side += Math.sign(lat || 1) * Math.min(2.3 - Math.abs(lat), 2.2 * dt);
+    if (Math.abs(g) > 7 || Math.abs(lat) > wide) return;
+    c.side += Math.sign(lat || 1) * Math.min(wide - Math.abs(lat), 2.2 * dt);
     c.sideV *= lat * c.sideV < 0 ? 0.6 : 1;
-    if (g > 0 && Math.abs(lat) < 2) c.hold = Math.min(c.hold, Math.max(0, v - 2));
+    if (g > 0 && Math.abs(lat) < wide - 0.2) c.hold = Math.min(c.hold, Math.max(0, v - (wide > CT.wide ? 5 : 2))); // the player gets more respect
   });
 }
 // decisions at fixed points of the lap
@@ -323,7 +400,7 @@ function circuitSlide(c) {
   const skew = wrapPi(c.yaw - Math.atan2(lapVal(TRK.tz, c.s), lapVal(TRK.tx, c.s)));
   if (c.pit === PIT.STAND || Math.abs(d) > TRK.hw + 9 || (Math.abs(skew) > 1.1 && c.idle < 8)) {
     // no way to drive off from here, wait until nobody looks. a car that only faces the wrong way turns after a while
-    if (!seen && c.idle > 5) circuitPut(c, c.pit === PIT.STAND ? c.box : c.s, 0);
+    if (!seen && c.idle > 5 && unseenSpot(c.s)) circuitPut(c, c.pit === PIT.STAND ? c.box : c.s, 0);
     return;
   }
   c.hit = false;

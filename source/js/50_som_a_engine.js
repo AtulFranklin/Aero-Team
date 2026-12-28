@@ -140,6 +140,8 @@ function engCore(sr) {
       turbo: 0.12,
       pop: 0,
       gain: 0.85,
+      hush: 0.045, // level left while cruising, only a hard pull is heard
+      purr: 0.48, // level at idle, gone as soon as it rolls
       bite: 0.2,
     },
     {
@@ -242,7 +244,8 @@ function engCore(sr) {
     DCR = 32,
     POPS = 33,
     DRV = 34,
-    POPM = 35;
+    POPM = 35,
+    HELD = 36;
   // ground and wall echoes of the open air around the car
   const EL = 1 << Math.ceil(Math.log2(sr * 0.075)),
     EM = EL - 1,
@@ -373,7 +376,12 @@ function engCore(sr) {
     const idleJ = rp1 < E.idle * 1.5 ? 2.2 : 1,
       turbG = E.turb * (0.16 + 0.84 * ld1);
     // gentle leveller: idle stays audible next to full load, pulls still get louder
-    const drive1 = E.gain * 1.7 * Math.pow(s[ENV] + 3e-7, -0.225),
+    // a hushed engine only speaks up when the pedal stays down, short taps to hold a speed pass unheard
+    s[HELD] += (ld1 - s[HELD]) * Math.min(1, (m / sr) * 1.4);
+    const push = Math.min(1, Math.max(0, (s[HELD] - 0.5) * 2.4)) * Math.min(1, Math.max(0, (rn - 0.42) * 2.4)),
+      still = Math.min(1, Math.max(0, 2.6 - (rp1 / E.idle) * 1.6)),
+      calm = E.hush ? Math.max(E.hush + (1 - E.hush) * push * push, E.purr * still) : 1;
+    const drive1 = E.gain * calm * 1.7 * Math.pow(s[ENV] + 3e-7, -0.225),
       drive0 = s[DRV] || drive1;
     s[DRV] = drive1;
     let sq = 0;
@@ -547,5 +555,5 @@ function engCore(sr) {
     }
     s[ENV] += (sq / m - s[ENV]) * Math.min(1, (m / sr) * 5);
   }
-  return { render, reset, count: ENG.length };
+  return { render, reset, count: ENG.length, hushed: i => !!ENG[i].hush };
 }

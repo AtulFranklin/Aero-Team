@@ -359,11 +359,12 @@ def test_v10_audio_core():
       s.ctl[0] = 1 | v8Flag; s.ctl[1] = 950; s.ctl[2] = 0; s.ctl[3] = 1; s.ctl[9] = 55; s.ctl[10] = 10000;
       s.render(L, R, 0, n);
       let pkIdle = 0; for (let i = 0; i < n; i++) {{ if (!Number.isFinite(L[i]) || !Number.isFinite(R[i])) throw new Error('NaN idle @'+sr+' v8='+v8Flag); pkIdle = Math.max(pkIdle, Math.abs(L[i]), Math.abs(R[i])); }}
-      if (pkIdle < 0.01) throw new Error('Idle too quiet @' + sr + ' v8=' + v8Flag + ': ' + pkIdle);
+      const hushed = car === 5; // the limousine has its own limits below
+      if (!hushed && pkIdle < 0.01) throw new Error('Idle too quiet @' + sr + ' v8=' + v8Flag + ': ' + pkIdle);
       s.ctl[1] = red * 0.93; s.ctl[2] = 950; s.ctl[3] = 4; s.ctl[4] = 6200; s.ctl[11] = 6200;
       s.render(L, R, 0, n);
       let pkWot = 0; for (let i = 0; i < n; i++) {{ if (!Number.isFinite(L[i]) || !Number.isFinite(R[i])) throw new Error('NaN wot @'+sr+' v8='+v8Flag); pkWot = Math.max(pkWot, Math.abs(L[i]), Math.abs(R[i])); }}
-      if (pkWot < 0.08) throw new Error('WOT too quiet @' + sr + ' v8=' + v8Flag + ': ' + pkWot);
+      if (!hushed && pkWot < 0.08) throw new Error('WOT too quiet @' + sr + ' v8=' + v8Flag + ': ' + pkWot);
       s.ctl[0] = 1 | 2 | v8Flag;
       for (let k = 0; k < 20; k++) s.render(L, R, 0, n);
       let pkMute = 0; for (let i = 0; i < n; i++) pkMute = Math.max(pkMute, Math.abs(L[i]), Math.abs(R[i]));
@@ -390,6 +391,16 @@ def test_v10_audio_core():
   const idles = [950, 780, 1000, 850, 800, 600, 820, 900], full = rp.map((v, i) => [loud(i, idles[i], 0), loud(i, v, 1)]);
   full.forEach((f, i) => {{ if (i !== 5 && (f[0] < 2 * full[5][0] || f[1] < 2 * full[5][1])) throw new Error('V12 not quiet enough next to car ' + i); }});
   if (full[5][0] < 0.006) throw new Error('V12 idle cannot be heard: ' + full[5][0]);
+  // the limousine at cruise: road noise well above the engine, and a hard pull still speaks up
+  const ride = (rpm, thr, kmh, layer, tap) => {{
+    const k = sndCore(48000), n = 48000, L = new Float32Array(n), R = new Float32Array(n), v = kmh / 3.6 * 100; k.mix.fill(0); k.mix[layer] = 1;
+    k.ctl[0] = 1 | 5 << 4; k.ctl[1] = rpm; k.ctl[2] = thr * 1000; k.ctl[3] = 5; k.ctl[4] = k.ctl[11] = v; k.ctl[9] = 55; k.ctl[10] = 10000;
+    const go = () => {{ for (let o = 0; o < n; o += 1600) {{ k.ctl[2] = tap ? (o % 14400 < 4800 ? 1000 : 0) : thr * 1000; k.render(L, R, o, 1600); }} }};
+    go(); go(); let q = 0; for (let i = 0; i < n; i++) q += L[i] * L[i] + R[i] * R[i]; return Math.sqrt(q / 2 / n);
+  }};
+  for (const [rpm, thr, kmh] of [[1100, 0.2, 50], [1500, 0.25, 90], [2100, 0.35, 130]]) if (ride(rpm, thr, kmh, 0) * 3 > ride(rpm, thr, kmh, 3)) throw new Error('V12 heard over the road at ' + kmh);
+  if (ride(5100, 0, 130, 0, true) * 3 > ride(5100, 0, 130, 3, true)) throw new Error('V12 heard when the throttle is tapped');
+  if (ride(4600, 1, 150, 0) < 0.02) throw new Error('V12 stays mute under full load');
   // Verify braking/tire and high-speed wind noise stay subtle behind the engine (never deafening)
   const sw = sndCore(48000), n = 12000, L = new Float32Array(n), R = new Float32Array(n);
   sw.mix.fill(0); sw.mix[2] = 1;
