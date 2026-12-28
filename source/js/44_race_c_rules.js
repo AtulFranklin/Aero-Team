@@ -367,6 +367,17 @@ function raceVoice(out, ear, fwd) {
         c = o;
       }
     }
+  // cars on the circuit are loud, they carry over the grandstand
+  if (!RV.car && !c && CIRCUIT.on) {
+    bd = 260;
+    for (const o of CIRCUIT.cars) {
+      const d = Math.hypot(o.x - ear[0], o.z - ear[2]);
+      if (d < bd && o.pit !== PIT.STAND && !o.hit) {
+        bd = d;
+        c = o;
+      }
+    }
+  }
   if (!c) {
     out[19] = 0;
     return;
@@ -377,9 +388,10 @@ function raceVoice(out, ear, fwd) {
     idx = c.type - RC_FIRST,
     P = CAR_SPECS[idx],
     vr = ((Math.cos(c.yaw) * dx + Math.sin(c.yaw) * dz) * c.v) / d;
-  out[17] = RV.car ? RV.rpm : cruiseRpm(P, c.v);
-  out[18] = (RV.car ? (RV.shift > 0 ? 0 : RV.thr) : sat(0.25 + c.acc * 0.4)) * 1000;
-  out[19] = ((RV.car ? 1 : 0.6) / (1 + (d * d) / 320)) * 1000;
+  const E = RV.car ? RV : c.drv; // a racing engine, none for a sports car in traffic
+  out[17] = E ? E.rpm : cruiseRpm(P, c.v);
+  out[18] = (E ? (E.shift > 0 ? 0 : E.thr) : sat(0.25 + c.acc * 0.4)) * 1000;
+  out[19] = ((E ? 1 : 0.6) / (1 + (d * d) / (c.drv ? 900 : 320))) * 1000;
   out[20] = clamp((dz * fwd[0] - dx * fwd[2]) / d, -1, 1) * 1000;
   out[21] = idx;
   out[22] = (343 / (343 + vr)) * 10000;

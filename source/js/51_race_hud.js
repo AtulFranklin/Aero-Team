@@ -7,7 +7,8 @@ const RH_ROAD = 'rgba(255,255,255,.5)',
   RH_WATER = 'rgba(86,150,200,.42)',
   RH_CIRCUIT = 'rgba(255,255,255,.28)',
   RH_ROUTE = '#f5b81c',
-  RH_RIVAL = '#ff6b35';
+  RH_RIVAL = '#ff6b35',
+  RH_FIELD = '#dfe6ee'; // cars on the circuit
 const RH = { on: false, map: null, g: null, world: null, size: 0, tick: 0, text: {}, el: {} };
 function raceHudInit() {
   for (const id of ['race', 'pos', 'left', 'gap', 'ask', 'big', 'dark', 'card']) RH.el[id] = $(id);
@@ -161,18 +162,19 @@ function mapRoute(g, R, k) {
 function mapBlips(g, k) {
   const r = (RH.size * 0.034) / k,
     reach = (RH.size / 2 / k) * RH_FAR;
-  for (const c of TRAFFIC.cars) {
-    if (!c.live || !(c.race || (RACE.st === RS.OFF && isRacer(c)))) continue;
-    if (Math.abs(c.x - GS.cx) > reach || Math.abs(c.z - GS.cz) > reach) continue;
+  const dot = (c, size, fill) => {
+    if (Math.abs(c.x - GS.cx) > reach || Math.abs(c.z - GS.cz) > reach) return;
     g.beginPath();
-    g.arc(c.x, c.z, r * 1.35, 0, TAU);
+    g.arc(c.x, c.z, size * 1.35, 0, TAU);
     g.fillStyle = '#111';
     g.fill();
     g.beginPath();
-    g.arc(c.x, c.z, r, 0, TAU);
-    g.fillStyle = c.race ? RH_RIVAL : RH_ROUTE;
+    g.arc(c.x, c.z, size, 0, TAU);
+    g.fillStyle = fill;
     g.fill();
-  }
+  };
+  if (CIRCUIT.on && RACE.st === RS.OFF) for (const c of CIRCUIT.cars) if (c.pit !== PIT.STAND) dot(c, r * 0.75, RH_FIELD);
+  for (const c of TRAFFIC.cars) if (c.live && (c.race || (RACE.st === RS.OFF && isRacer(c)))) dot(c, r, c.race ? RH_RIVAL : RH_ROUTE);
 }
 
 // ---------- texts ----------

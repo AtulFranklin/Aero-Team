@@ -301,54 +301,55 @@ function pathAt(p, s, out) {
   out[2] = p.Z[lo] + (p.Z[hi] - p.Z[lo]) * f;
   return lo;
 }
+// blank car of the pool, slot k
+const poolCar = k => ({
+  k,
+  live: false,
+  type: 0,
+  halfL: 2.2,
+  halfW: 0.9,
+  L: 2.6,
+  path: 0,
+  pick: -1,
+  held: false,
+  s: 0,
+  v: 0,
+  acc: 0,
+  spin: 0,
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  pitch: 0,
+  steer: 0,
+  fx: 0,
+  fz: 0,
+  rx: 0,
+  rz: 0,
+  px: 0,
+  py: 0,
+  pz: 0,
+  pyaw: 0,
+  ppitch: 0,
+  hit: false,
+  race: false, // driven by the race code
+  shy: 0, // metres to the right to let racers through
+  parked: null,
+  dmg: new Float64Array(4),
+  vx: 0,
+  vz: 0,
+  w: 0,
+  idle: 0,
+  hidden: 0,
+  stuck: 0,
+  m: m4(),
+});
 function trafficInit() {
   const T = TRAFFIC;
   let q = 0;
   T.rng = () => hash2(q++, 70219);
   laneGraphBuild();
-  for (let k = 0; k < TF_MAX; k++)
-    T.cars.push({
-      k,
-      live: false,
-      type: 0,
-      halfL: 2.2,
-      halfW: 0.9,
-      L: 2.6,
-      path: 0,
-      pick: -1,
-      held: false,
-      s: 0,
-      v: 0,
-      acc: 0,
-      spin: 0,
-      x: 0,
-      y: 0,
-      z: 0,
-      yaw: 0,
-      pitch: 0,
-      steer: 0,
-      fx: 0,
-      fz: 0,
-      rx: 0,
-      rz: 0,
-      px: 0,
-      py: 0,
-      pz: 0,
-      pyaw: 0,
-      ppitch: 0,
-      hit: false,
-      race: false, // driven by the race code
-      shy: 0, // metres to the right to let racers through
-      parked: null,
-      dmg: new Float64Array(4),
-      vx: 0,
-      vz: 0,
-      w: 0,
-      idle: 0,
-      hidden: 0,
-      stuck: 0,
-      m: m4(),
-    });
+  for (let k = 0; k < TF_MAX; k++) T.cars.push(poolCar(k));
   TCARS.pool(TF_MAX);
   T.ready = T.lanes.length > 0;
   if (ROADS.city && ROADS.city.parking) TCARS.bakeParked(ROADS.city.parking);

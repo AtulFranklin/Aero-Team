@@ -185,7 +185,7 @@ function gameStep() {
       if (!(Math.abs(VEH.d) > 40 && vehicleResetRoad())) vehicleReset(VEH.s, clamp(VEH.d, -2, 2), 0);
       GS.cut = true; GS.chaseInit = false; GS.panYaw = 0; GS.panPitch = 0;
     }
-    trafficOn(roam); trafficStep();
+    trafficOn(roam); trafficStep(); circuitStep();
     if (typeof pedsTick === 'function') { PEDS.on = roam && TRAFFIC.mode > 0; pedsTick(1 / 60); }
   }
   GS.sub++;
@@ -237,7 +237,7 @@ function gamePose() {
     let su = V.wy[i] + C.wheelR - hy; su = su < -0.09 ? -0.09 : su > 0.09 ? 0.09 : su;
     GS.susp[i] = su; GS.spin[i] = V.pspin[i] + (V.spin[i] - V.pspin[i]) * al;
   }
-  trafficDraw((((GS.sub - 1) & 1) + al) * 0.5);
+  const half = (((GS.sub - 1) & 1) + al) * 0.5; trafficDraw(half); circuitDraw(half);
   C.inp[0] = GS.steer; C.inp[1] = GS.steer * 14; C.place(B, GS.spin, GS.susp);
   const bp = objParams(C.slotBody), k = GS.keys; bp[0] = ((k & K_S) && V.gear !== 0) || ((k & K_W) && V.gear === 0) ? 1 : 0; bp[1] = V.gear === 0 ? 1 : 0; bp[2] = 1; damageShow(bp, V.dmg);
   for (let i = 0; i < 4; i++) { const w = V.omega[i]; objParams(C.slotWheel[i])[0] = w < 0 ? -w : w; }
