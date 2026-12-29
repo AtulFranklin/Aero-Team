@@ -465,8 +465,8 @@ function carType() {
 }
 function carColour(type, taxi) {
   if (taxi) return TF_TAXI;
-  const u = TRAFFIC.rng();
-  return TCARS.types[type].sport ? CAR_PAINTS[Math.floor(u * CAR_PAINTS.length)].rgb : TF_PAINTS[Math.floor(u * TF_PAINTS.length)];
+  const u = TRAFFIC.rng(), t = TCARS.types[type], pal = t.paints || CAR_PAINTS;
+  return t.sport ? pal[Math.floor(u * pal.length)].rgb : TF_PAINTS[Math.floor(u * TF_PAINTS.length)];
 }
 // lanes around the player and how many cars they can take
 function lanesNear() {

@@ -146,7 +146,7 @@ def test_car_geometry():
   mkFwdFamily = () => ({{}});
   for (const b of BUILD) b();
   // key, wheelbase, nose, tail, width, height, wheel radius, track
-  const LINEUP = [['toro', 2.560, 2.23, -2.12, 1.90, 1.165, 0.324, 1.58], ['gt8', 2.720, 2.38, -2.40, 1.92, 1.38, 0.332, 1.605], ['scarlatto', 2.650, 2.34, -2.21, 1.95, 1.21, 0.340, 1.66], ['kaizen', 2.780, 2.34, -2.36, 1.90, 1.37, 0.350, 1.60], ['nordring', 2.855, 2.30, -2.50, 1.89, 1.39, 0.345, 1.61], ['aurelian', 3.300, 2.535, -2.70, 1.97, 1.61, 0.386, 1.68], ['kestrel', 2.730, 2.195, -2.38, 1.84, 1.40, 0.330, 1.585], ['zephyr', 2.680, 2.34, -2.215, 1.96, 1.17, 0.342, 1.67]];
+  const LINEUP = [['toro', 2.560, 2.23, -2.12, 1.90, 1.165, 0.324, 1.58], ['gt8', 2.720, 2.38, -2.40, 1.92, 1.38, 0.332, 1.605], ['scarlatto', 2.650, 2.34, -2.21, 1.95, 1.21, 0.340, 1.66], ['kaizen', 2.780, 2.34, -2.36, 1.90, 1.37, 0.350, 1.60], ['nordring', 2.855, 2.30, -2.50, 1.89, 1.39, 0.345, 1.61], ['aurelian', 3.300, 2.535, -2.70, 1.97, 1.61, 0.386, 1.68], ['kestrel', 2.730, 2.195, -2.38, 1.84, 1.40, 0.330, 1.585], ['zephyr', 2.680, 2.34, -2.215, 1.96, 1.17, 0.342, 1.67], ['forro', 2.560, 2.23, -2.12, 1.90, 1.165, 0.324, 1.58]];
   const near = (a, b, tol, what) => {{ if (Math.abs(a - b) > tol) throw new Error(what + ': ' + a.toFixed(3) + ' expected ' + b); }};
   // hits of a ray along one axis with front facing triangles, a closed car stops every ray through its silhouette
   const rays = (m, ax, dir, pts) => {{
@@ -160,7 +160,7 @@ def test_car_geometry():
     let bad = 0; for (let i = 0; i < pts.length; i++) if (any[i] && !hit[i]) bad++; return bad;
   }};
   const summary = [];
-  if (CAR_LIST.length !== 8 || CAR !== CAR_LIST[0] || CAR.name !== 'Toro V10 Stradale') throw new Error('car list order');
+  if (CAR_LIST.length !== 9 || CAR !== CAR_LIST[0] || CAR.name !== 'Toro V10 Stradale') throw new Error('car list order');
   LINEUP.forEach((L, i) => {{
     if (carSelect(i) !== i || CAR_IDX !== i) throw new Error('carSelect ' + i);
     const C = CAR_LIST[i], S = C.spec, body = C.set.items[0], M = body.mb, bb = body.bounds, sh = carShape(S);
@@ -182,11 +182,11 @@ def test_car_geometry():
     summary.push(C.key + ' ' + Math.round(C.tris / 1000) + 'k');
   }});
   for (let i = 0; i < CAR_PAINTS.length; i++) {{ CAR.setPaint(i); for (const c of CAR_LIST) if (c.paintIdx !== i) throw new Error('Paint failed ' + i); }}
-  if (carSelect(10) !== 2 || carSelect(-1) !== 7) throw new Error('carSelect wrap');
+  if (carSelect(10) !== 1 || carSelect(-1) !== 8) throw new Error('carSelect wrap');
   CAR.setPaint(0); carSelect(0); const p = objParams(CAR.slotBody); CAR.place(m4(), CAR_Z4, CAR_Z4); if (p[7] !== 1 || Math.abs(p[4] - CAR_PAINTS[0].rgb[0]) > 1e-6) throw new Error('paint not in object params');
   // traffic
   TCARS.pool(6); for (let i = 0; i <= TC_TAXI; i++) TCARS._need(i); const nd = R.drawables.length; TCARS.pool(6); if (TCARS.cars.length !== 6 || R.drawables.length !== nd) throw new Error('traffic pool');
-  if (TCARS.types.map(t => t.name).join() !== 'hatch,sedan,suv,van,toro,gt8,scarlatto,kaizen,nordring,aurelian,kestrel,zephyr') throw new Error('traffic types'); if (TCARS.types.map(t => t.weight).join('') !== '565311111111' || TCARS.types.filter(t => t.sport).length !== 8) throw new Error('traffic weights');
+  if (TCARS.types.map(t => t.name).join() !== 'hatch,sedan,suv,van,toro,gt8,scarlatto,kaizen,nordring,aurelian,kestrel,zephyr,forro') throw new Error('traffic types'); if (TCARS.types.map(t => t.weight).join('') !== '5653111111111' || TCARS.types.filter(t => t.sport).length !== 9) throw new Error('traffic weights');
   TCARS.near.forEach((m, i) => {{ const sp = i > 3 && i < TC_TAXI; if (m.count / 3 > (sp ? 14000 : 9300) || TCARS.far[i].count / 3 > (sp ? 4200 : 2700)) throw new Error('traffic budget ' + i + ': ' + m.count / 3 + ' ' + TCARS.far[i].count / 3); }});
   TCARS.types.forEach((t, i) => {{ const b = TCARS.near[i].bounds; near(Math.max(b.max[0], -b.min[0]), t.halfL, 0.06, t.name + ' length'); near(b.max[1], t.h, 0.06, t.name + ' height'); near(b.min[1], 0, 0.01, t.name + ' ground'); }});
   TCARS.set(2, 1, 0.8, 0.4, 0.02, true); TCARS.show(2, true); TCARS.place(2, m4(), 1, 0.1); TCARS.lights(2, 1, 1); if (TCARS.cars[2].mesh !== TC_TAXI) throw new Error('taxi mesh');
@@ -353,8 +353,8 @@ def test_v10_audio_core():
   load({repr(os.path.join(ROOT, 'source/js/50_som.js'))});
   let summary = [];
   for (const sr of [16000, 22050, 44100, 48000, 96000]) {{
-    for (let car = 0; car < 8; car++) {{
-      const v8Flag = car << 4, red = [8500, 7500, 9000, 7100, 7200, 6000, 7000, 8400][car];
+    for (let car = 0; car < 9; car++) {{
+      const v8Flag = car << 4, red = [8500, 7500, 9000, 7100, 7200, 6000, 7000, 8400, 8500][car];
       const s = sndCore(sr), n = Math.round(sr * 0.1), L = new Float32Array(n), R = new Float32Array(n);
       s.ctl[0] = 1 | v8Flag; s.ctl[1] = 950; s.ctl[2] = 0; s.ctl[3] = 1; s.ctl[9] = 55; s.ctl[10] = 10000;
       s.render(L, R, 0, n);
@@ -378,8 +378,8 @@ def test_v10_audio_core():
     for (let i = 0; i < 96000; i += 32) {{ e.render(L, R, 32, car, rpm, 1, 0, 0, 1); if (i >= 48000) for (let k = 0; k < 32; k++) {{ re += L[k] * Math.cos(w * (i + k)); im += L[k] * Math.sin(w * (i + k)); }} }}
     return Math.hypot(re, im) / 48000;
   }};
-  const fire = [5, 4, 4, 3, 3, 6, 2, 4], rp = [5500, 4900, 5900, 4600, 4700, 3900, 4600, 5500];
-  for (let car = 0; car < 8; car++) if (order(car, rp[car], fire[car]) < 4 * order(car, rp[car], fire[car] + 0.27)) throw new Error('Firing order missing, car ' + car);
+  const fire = [5, 4, 4, 3, 3, 6, 2, 4, 5], rp = [5500, 4900, 5900, 4600, 4700, 3900, 4600, 5500, 5500];
+  for (let car = 0; car < 9; car++) if (order(car, rp[car], fire[car]) < 4 * order(car, rp[car], fire[car] + 0.27)) throw new Error('Firing order missing, car ' + car);
   if (order(0, 5500, 2.5) < 0.02 || order(1, 4900, 1.5) < 0.02) throw new Error('Uneven firing character missing');
   if (order(1, 4900, 1.5) < 2 * order(2, 4900, 1.5)) throw new Error('Cross-plane and flat-plane V8 sound alike');
   // the limousine whispers: at least 6 dB under every other car, at idle and at full load
@@ -388,7 +388,7 @@ def test_v10_audio_core():
     for (let i = 0; i < 96000; i += 32) {{ L.fill(0); R.fill(0); e.render(L, R, 32, car, rpm, load, 0, 0, 1); if (i >= 48000) for (let k = 0; k < 32; k++) q += L[k] * L[k]; }}
     return Math.sqrt(q / 48000);
   }};
-  const idles = [950, 780, 1000, 850, 800, 600, 820, 900], full = rp.map((v, i) => [loud(i, idles[i], 0), loud(i, v, 1)]);
+  const idles = [950, 780, 1000, 850, 800, 600, 820, 900, 950], full = rp.map((v, i) => [loud(i, idles[i], 0), loud(i, v, 1)]);
   full.forEach((f, i) => {{ if (i !== 5 && (f[0] < 2 * full[5][0] || f[1] < 2 * full[5][1])) throw new Error('V12 not quiet enough next to car ' + i); }});
   if (full[5][0] < 0.006) throw new Error('V12 idle cannot be heard: ' + full[5][0]);
   // the limousine at cruise: road noise well above the engine, and a hard pull still speaks up

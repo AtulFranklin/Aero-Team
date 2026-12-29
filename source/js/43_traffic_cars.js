@@ -611,6 +611,7 @@ function tcMesh(type, far, taxi) {
     carMirror(ctx, [m[0], m[1] + 0.08, m[2] + 0.1], [0, 0.5], [0.11, 0.13, 0.19]);
   }
   mb.mirror(0, 0, 2);
+  if (S.paints) for (let v = 0; v < mb.nv; v++) if (mb.u8[v * VSTRIDE + 28] === CM.PAINT && mb.u8[v * VSTRIDE + 31] === 0) mb.u8[v * VSTRIDE + 31] = 1;
   if (S.wing) S.wing(ctx);
   const yf = sport ? S.plateY[0] : 0.5,
     yr = sport ? S.plateY[1] : 0.6;
@@ -691,6 +692,7 @@ const TCARS = {
       L: S.L,
       R: S.R,
       sport: i >= TC_SPECS.length,
+      paints: S.paints,
       weight: TC_WEIGHT[i] || 1,
     };
   }),
@@ -812,7 +814,8 @@ const TCARS = {
       const rng = mkRng((c.seed | 0) + 17),
         q = rng(),
         type = q < 0.33 ? 0 : q < 0.68 ? 1 : q < 0.9 ? 2 : q < 0.95 ? 3 : 4 + Math.floor(rng() * CAR_LIST.length),
-        rgb = type > 3 ? CAR_PAINTS[Math.floor(rng() * CAR_PAINTS.length)].rgb : TC_PAINTS[Math.floor(rng() * TC_PAINTS.length)],
+        pal = TCARS.types[type].paints || CAR_PAINTS,
+        rgb = type > 3 ? pal[Math.floor(rng() * pal.length)].rgb : TC_PAINTS[Math.floor(rng() * TC_PAINTS.length)],
         car = { x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: c.pitch || 0, type, rgb, slot: 0, gone: false };
       solidAdd(c.x, c.z, 2.6, SOLID_PARKED, car);
       return car;

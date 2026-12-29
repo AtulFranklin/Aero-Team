@@ -104,7 +104,8 @@ const span = r => lerp(r[0], r[1], CIRCUIT.rng());
 // everybody back to a clean start: pairs all round the lap, the rest in the boxes
 function circuitFill() {
   CIRCUIT.cars.forEach((c, i) => {
-    const paint = CAR_PAINTS[(i * 3 + 1) % CAR_PAINTS.length].rgb,
+    const pal = CAR_LIST[c.model].spec.paints || CAR_PAINTS,
+      paint = pal[(i * 3 + 1) % pal.length].rgb,
       run = i < CT.out;
     carDress(c, RC_FIRST + c.model, paint, false);
     c.pit = run ? PIT.NONE : PIT.STAND;

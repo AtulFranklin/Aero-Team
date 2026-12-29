@@ -17,7 +17,7 @@ fn vert(in: VIn) -> VSOut {
   var o: VSOut; let paint = in.mat.x == 1u;
   o.wpos = parkTurn(in.pos, in.place, in.look.x) + in.place.xyz; o.pwpos = o.wpos; o.nrm = parkTurn(in.nrm.xyz, in.place, in.look.x);
   o.uv = in.uv; o.mat = in.mat.x | (select(in.mat.y, 254u, paint) << 8u) | (in.mat.w << 24u);
-  o.col = select(in.col, vec4f(in.look.yzw, in.col.a), paint); o.ext = vec4f(o.wpos, in.nrm.w);
+  o.col = select(in.col, vec4f(in.look.yzw, in.col.a), paint); o.ext = vec4f(in.pos, in.nrm.w);
   return o;
 }
 #else
@@ -66,6 +66,22 @@ fn surf(in: V2F, ff: bool) -> Surface {
   switch (id) {
     case 1u: {   // metallic paint under clear coat
       var p = F.car2.yzw; if (a == 254u) { p = col; } if (O.p1.w > 0.5) { p = O.p1.xyz; }
+      let isAur=(in.mat>>24u)>0u;
+#ifdef PARKED
+      let hasTop=false;
+#else
+      let hasTop=O.p1.w>0.5&&O.p2.w<-1.0;
+#endif
+      if(hasTop||isAur){
+        let sill=mix(1.128,1.150,sat((1.0-lp.x)*0.38))-0.036*sat((-1.45-lp.x)*1.4);
+        let cab=(1.0-smoothstep(0.85,0.87,abs(lp.z)))*smoothstep(sill-0.006,sill+0.006,lp.y)*smoothstep(-2.145,-2.132,lp.x)*step(lp.x,1.38);
+        let hood=step(0.88,lp.x)*step(0.95,lp.y)*step(abs(lp.z),0.84)*(1.0-smoothstep(-0.001,0.0015,in.uv.y));
+        var topC=select(vec3f(0.57,0.59,0.62),vec3f(0.10,0.11,0.13),p.r+p.g>0.5);
+#ifndef PARKED
+        if(hasTop){topC=O.p2.xyz;}
+#endif
+        p=mix(p,topC,max(cab,hood));
+      }
       let an = abs(nO); var fuv = lp.xy; if (an.y > an.x && an.y > an.z) { fuv = lp.xz; } else if (an.x > an.z) { fuv = lp.zy; }
       let fine = sat(1.4 - length(fwidth(fuv)) * 1400.0);   // flakes only up close
       let fl = (textureSample(tNoise, sLin, fuv * 3.1).a - 0.5) * fine;
@@ -137,11 +153,12 @@ fn surf(in: V2F, ff: bool) -> Surface {
     case 13u: { s.rough = 0.96; s.ao = 0.35; }
     case 14u: { s.metal = 0.25; s.rough = 0.14; s.coat = 0.8; s.emissive = 0.01 + 0.055 * O.p0.z; }   // projector lens
     case 15u: { s.metal = 0.95; s.rough = 0.05; }
-    case 16u: {   // grille: 0 honeycomb, 1 horizontal bars
+    case 16u: {   // grille: 0 honeycomb, 1 horizontal bars, 2 vertical bars
       let q = select(lp.xy, lp.zy, abs(nO.x) > abs(nO.z)); var bar = 0.0; var f = 0.0;
       if (a == 0u) { let h = q / 0.017; f = sat(1.3 - fwidth(h.y) * 1.4); bar = 1.0 - smoothstep(0.07, 0.13, hexEdge(h)); }
-      else { let h = q.y / 0.020; f = sat(1.3 - fwidth(h) * 1.4); bar = smoothstep(0.22, 0.32, abs(fract(h) - 0.5)); }
-      s.albedo = col * mix(0.45, mix(0.08, 1.5, bar), f); s.rough = 0.55; s.ao = mix(0.5, mix(0.12, 0.9, bar), f);
+      else if (a == 1u) { let h = q.y / 0.020; f = sat(1.3 - fwidth(h) * 1.4); bar = smoothstep(0.22, 0.32, abs(fract(h) - 0.5)); }
+      else { let h = q.x / 0.028; f = sat(1.3 - fwidth(h) * 1.4); bar = smoothstep(0.20, 0.30, abs(fract(h) - 0.5)); s.metal = 0.85 * bar; }
+      s.albedo = col * mix(0.45, mix(0.08, 1.5, bar), f); s.rough = select(0.55, 0.18, a == 2u && bar > 0.5); s.ao = mix(0.5, mix(0.12, 0.9, bar), f);
     }
     case 17u: { s.rough = select(0.30, 0.10, a == 1u); s.coat = 0.7; }   // helmet, dark glass
     default: {}

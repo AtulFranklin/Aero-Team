@@ -106,7 +106,7 @@ function sndCore(sr) {
     const dp = st[DP] += (ctl[10] * 1e-4 - st[DP]) * K50, dist = ctl[9] * 0.1;
     const dg = st[DG] += (Math.pow(9 / (9 + (dist > 7 ? dist - 7 : 0)), 0.85) - st[DG]) * K20;
     const spd = st[SPD] += (ctl[4] * 0.01 - st[SPD]) * K20, lsp = st[LSP] += (ctl[11] * 0.01 - st[LSP]) * K50;
-    eng.render(eL, eR, m, (fl >> 4) & 7, ctl[1], ctl[2] * 0.001, sht > 0 ? 1 : 0, view, dp);
+    eng.render(eL, eR, m, (fl >> 4) & 15, ctl[1], ctl[2] * 0.001, sht > 0 ? 1 : 0, view, dp);
     // ---- tires: subtle rubber scrub + progressive harmonic squeal only above real slide threshold
     for (let s = 0; s < 2; s++) {
       const tgt = ctl[5 + s] * 0.001, a = st[SQ + s] += (tgt - st[SQ + s]) * (tgt > st[SQ + s] ? K20 : K30), o = s ? sR : sL, w = s ? wB : wA;
@@ -126,7 +126,7 @@ function sndCore(sr) {
     const wg = Math.min(0.45, wv * wv * 0.30) * (0.75 + 0.5 * gust) * (view === 1 ? 1.15 : 0.75), wf = svfF(110 + 4.5 * lsp, F[31]);
     F[30] = F[33] = wf; F[32] = F[35] = wg;
     svf(wA, L2, m, 10, 0, 0); svf(wB, R2, m, 11, 0, 0);
-    const rv = spd / 45; F[36] = svfF(95 + 3.2 * spd, F[37]); F[38] = Math.min(0.24, Math.pow(rv, 1.1) * 0.14) * dg * (eng.hushed((fl >> 4) & 7) ? 2.2 : 1);   // no engine to cover the tyres, so they carry the ride
+    const rv = spd / 45; F[36] = svfF(95 + 3.2 * spd, F[37]); F[38] = Math.min(0.24, Math.pow(rv, 1.1) * 0.14) * dg * (eng.hushed((fl >> 4) & 15) ? 2.2 : 1);   // no engine to cover the tyres, so they carry the ride
     for (let i = 0; i < m; i++) t1[i] = wA[i] - wB[i]; svf(t1, cb, m, 12, 0, 0);
     const loo = st[LOO] += (ctl[7] * 0.001 - st[LOO]) * K50;
     if (loo > 0.003) { F[41] = loo * 0.5 * dg; svf(wB, cb, m, 13, 1, 1); const dn = 0.004 + 0.02 * loo; for (let i = 0; i < m; i++) t2[i] = (wA[i] > 1 - dn ? 1 : 0) * loo * 3; F[44] = dg; svf(t2, cb, m, 14, 1, 1); }
@@ -176,7 +176,7 @@ function sndCore(sr) {
     for (let i = 0; i < m; i++) { const g = m0 * near * dg * 0.8, c = cb[i] * m3; t1[i] = eL[i] * g + c + (sL[i] * 0.72 + sR[i] * 0.25) * m1; t2[i] = eR[i] * g + c + (sL[i] * 0.25 + sR[i] * 0.72) * m1; }
     svf(t1, t1, m, 30, 0, 0); svf(t2, t2, m, 31, 0, 0);
     if (foeVoice(m)) for (let i = 0; i < m; i++) { t1[i] += rL[i] * m0; t2[i] += rR[i] * m0; }
-    const sig = ctl[16] | 0; hn.fill(0); horn.render(hn, m, (fl >> 4) & 7, sig & 1, sig >> 1);
+    const sig = ctl[16] | 0; hn.fill(0); horn.render(hn, m, (fl >> 4) & 15, sig & 1, sig >> 1);
     for (let i = 0; i < m; i++) { t1[i] += hn[i] * near * dg; t2[i] += hn[i] * near * dg; }
     const dm = (mg1 - mg0) / m;
     for (let i = 0; i < m; i++) {
@@ -277,7 +277,7 @@ function sndFrame() {
   const P = SND.P; if (!P) return; const c = SND.sc, l = SND.last;
   for (let i = 0; i < SND_CTLS; i++) { const v = c[i]; if (v !== l[i]) { l[i] = v; P[i].value = v; } }
 }
-function sndFlags() { const c = SND.sc; c[0] = (SND.run ? 1 : 0) | (SND.mute ? 2 : 0) | (c[0] & 124); if (SND.P) { SND.P[0].value = c[0]; SND.last[0] = c[0]; } }
+function sndFlags() { const c = SND.sc; c[0] = (SND.run ? 1 : 0) | (SND.mute ? 2 : 0) | (c[0] & 252); if (SND.P) { SND.P[0].value = c[0]; SND.last[0] = c[0]; } }
 // pausa (menu) e retomada: o sintetizador some em poucos milissegundos e o contexto de áudio é suspenso em seguida
 function sndRun(on) {
   SND.run = on; if (!SND.ctx) return; sndFlags();

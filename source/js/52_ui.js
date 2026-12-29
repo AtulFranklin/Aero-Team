@@ -29,20 +29,24 @@ function uiCarSet(idx, keepDrv) {
   if (typeof carSelect === 'function') carSelect(UI.car);
   if (typeof vehicleSetCar === 'function') vehicleSetCar(UI.car);
   for (let i = 0; i < UI.carBtns.length; i++) UI.carBtns[i].className = i === UI.car ? 'on' : '';
-  if (typeof FR !== 'undefined' && FR.data && typeof carObj === 'function') {
-    const c = carObj(); if (c && c.paintRGB) { FR.data[FO.car2 + 1] = c.paintRGB[0]; FR.data[FO.car2 + 2] = c.paintRGB[1]; FR.data[FO.car2 + 3] = c.paintRGB[2]; }
-  }
+  uiPaintUpdate();
   try { localStorage.setItem('aero-car', String(UI.car)); } catch (e) {}
   if (UI.spec) UI.spec.textContent = carSpecLine(UI.car);
   if (HUD.cg) hudLayout();   // red zone of the dial moves with the car
   if (!keepDrv) uiDriveSet(0);   // every car starts in awd, T switches
   uiToast(CAR_LIST[UI.car].name + ' - ' + carSpecLine(UI.car));
-  if (typeof renderFrame === 'function' && GAME.ready && UI.st !== ST.JOGO) renderFrame();
+  if (typeof renderFrame === 'function' && GAME.ready && UI.st !== ST.JOGO) { if (typeof gamePose === 'function') gamePose(); renderFrame(); }
 }
 function uiPaintUpdate() {
-  const c = carObj(); if (!c.paintRGB) return;
-  for (let i = 0; i < UI.swatches.length; i++) UI.swatches[i].className = i === c.paintIdx ? 'on' : '';
-  const f = FR.data; f[FO.car2 + 1] = c.paintRGB[0]; f[FO.car2 + 2] = c.paintRGB[1]; f[FO.car2 + 3] = c.paintRGB[2];
+  const c = carObj(); if (!c || !c.paintRGB) return;
+  const pal = (c.spec && c.spec.paints) || CAR_PAINTS, pr = c.paintRGB, tp = c.topRGB;
+  for (let i = 0; i < UI.swatches.length; i++) {
+    const sw = UI.swatches[i]; sw.className = i === c.paintIdx ? 'on' : ''; sw.title = pal[i].name; sw.style.background = pal[i].css;
+  }
+  const f = FR.data; if (f) { f[FO.car2 + 1] = pr[0]; f[FO.car2 + 2] = pr[1]; f[FO.car2 + 3] = pr[2]; }
+  if (c.slotBody && typeof objParams === 'function' && typeof R !== 'undefined' && R.objData) {
+    const p = objParams(c.slotBody); p[4] = pr[0]; p[5] = pr[1]; p[6] = pr[2]; p[7] = 1; p[8] = tp[0]; p[9] = tp[1]; p[10] = tp[2]; p[11] = c.spec && c.spec.paints ? -2 : 0;
+  }
 }
 function uiPaintSet(i) {
   for (const c of CAR_LIST) c.setPaint(i);
