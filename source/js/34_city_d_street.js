@@ -187,6 +187,7 @@ class Street {
     this.mat(CTM.GLOW, [1, 0.84, 0.6], 190);
     this.box(-0.12, 0.12, 8.73, 8.78, -2.95, -2.25);
     this.box(-0.1, 0.1, 4.96, 5.0, 0.84, 1.2);
+    worldLight(this.b, 0, 8.55, -2.55, 28, 95, 76, 48, 2, 0, -1, 0, 0);
   }
   // slim post of the suburbs, arm over the road
   streetLamp() {
@@ -205,6 +206,7 @@ class Street {
     this.box(-0.12, 0.12, 5.78, 5.88, -2.0, -1.4);
     this.mat(CTM.GLOW, [1, 0.84, 0.6], 170);
     this.box(-0.09, 0.09, 5.75, 5.78, -1.95, -1.45);
+    worldLight(this.b, 0, 5.60, -1.70, 22, 65, 53, 35, 2, 0, -1, 0, 0);
   }
   lantern() {
     this.mat(CTM.PAINT, IRON, 100, 90);
@@ -214,6 +216,7 @@ class Street {
     this.cyl(0, 0, 4.55, 4.85, 0.27, 0.03);
     this.mat(CTM.GLOW, [1, 0.8, 0.52], 125);
     this.cyl(0, 0, 4.0, 4.55, 0.16, 0.23);
+    worldLight(this.b, 0, 4.25, 0, 17, 42, 33, 20, 0, 0, -1, 0, 0);
   }
   tree() {
     this.mat(CTM.PAINT, [0.05, 0.045, 0.04], 200, 30);
@@ -354,6 +357,7 @@ class Street {
     this.b.quad(2.07, 0.4, 0.57, 2.07, 0.4, -0.5, 2.07, 2.1, -0.5, 2.07, 2.1, 0.57, r[0], r[3], r[2], r[1]);
     this.mat(CTM.GLOW, [0.95, 0.97, 1], 110);
     this.box(-1.9, 1.9, 2.42, 2.45, -0.1, 0.1);
+    worldLight(this.b, 0, 2.32, 0, 11, 18, 19, 20, 2, 0, -1, 0, 0);
     this.mat(CTM.PAINT, STEEL, 90, 180);
     this.cyl(-2.9, -0.8, 0, 2.9, 0.035, 0.035, 6);
     this.b.push(m4at(-2.9, 0, -0.8, 0, 1, -1, 0));
@@ -851,6 +855,8 @@ function petrolStation(b, S, f, done) {
       });
     S.mat(CTM.GLOW, [1, 0.97, 0.92], 185);
     for (const x of [-8, -2.7, 2.7, 8]) for (const z of [-3, 3]) S.box(x - 0.6, x + 0.6, 5.06, 5.1, z - 0.6, z + 0.6);
+    worldLight(b, -5.5, 4.88, 0, 24, 68, 71, 74, 2, 0, -1, 0, 0);
+    worldLight(b, 5.5, 4.88, 0, 24, 68, 71, 74, 2, 0, -1, 0, 0);
     for (const x of [-6, 6]) {
       S.mat(CTM.STONE, [0.4, 0.39, 0.36]);
       S.box(x - 0.7, x + 0.7, 0, 0.18, -4.6, 4.6);
@@ -1042,7 +1048,7 @@ function roadsideBuild(b, done) {
       S.box(-w, w, 5.3, 5.5, -0.12, 0.12);
       S.mat(CTM.PAINT, [0.2, 0.21, 0.22], 110, 120);
       S.box(-3.35, 3.35, 5.15, 7.4, 0.12, 0.2);
-      S.sign(name, 0, 5.2, 0.22, 6.5, 2.16);
+      S.sign(name, 0, 5.2, 0.22, 6.5, 2.16, 32);
     });
     done(900);
   };

@@ -59,9 +59,8 @@ fn tone(c: vec3f) -> vec3f { return agx(c); }
   }
   // vinheta
   let q = (in.uv - 0.5) * vec2f(F.post.z / 1.7778, 1.0); let vg = 1.0 - smoothstep(0.35, 1.25, length(q) * 1.45) * 0.42;
-  // balanço de branco: neutraliza parte do tom alaranjado do sol baixo (o resto fica como clima de fim de tarde)
-  let sc = F.sunCol.rgb / lum(F.sunCol.rgb);
-  c *= pow(sc, vec3f(-0.5));
+  // balanço de branco seguro pré-calculado na CPU
+  c *= F.wb.rgb;
   c *= ex * vg;
   var o = tone(c);
   // grão fino + pontilhado triangular

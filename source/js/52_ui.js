@@ -2,7 +2,7 @@
 // poses, teclas de ferramenta e leitura do controle. Nas ferramentas de trabalho/ (captura, poses, teste, medição) nada
 // disto é ligado: sem menu, sem painel, sem som.
 const ST = { INICIO: 0, JOGO: 1, PAUSA: 2, BENCH: 3, FITA: 4, RESULT: 5, POSE: 6 };
-const UI = { st: ST.INICIO, back: ST.JOGO, el: null, tag: null, res: null, b0: null, b1: null, bench: null, benchN: 0, padPrev: 0, padN: 0, pose: -1, stats: false, warm: false, car: 0, swatches: [], drvBtns: [], carBtns: [], drvTm: 0 };
+const UI = { st: ST.INICIO, back: ST.JOGO, el: null, tag: null, res: null, b0: null, b1: null, bench: null, benchN: 0, padPrev: 0, padN: 0, pose: -1, stats: false, warm: false, car: 0, swatches: [], drvBtns: [], carBtns: [], timeBtns: [], tmh: null, drvTm: 0 };
 const $ = id => document.getElementById(id);
 function uiDriveSet(rwd) {
   VEH.rwd = rwd ? 1 : 0;
@@ -52,6 +52,23 @@ function uiPaintSet(i) {
   for (const c of CAR_LIST) c.setPaint(i);
   uiPaintUpdate(); try { localStorage.setItem('aero-paint', String(carObj().paintIdx)); } catch (e) {}
 }
+function uiTimeUpdate() {
+  if (typeof TIME === 'undefined') return;
+  const idx = TIME_MODES.indexOf(TIME.mode);
+  for (let i = 0; i < UI.timeBtns.length; i++) UI.timeBtns[i].className = i === idx ? 'on' : '';
+  if (UI.tmh) UI.tmh.textContent = TIME.mode === 'cycle' ? 'Time of Day · ' + TIME_LABELS[0] + ' (' + timeFormat(TIME.hour) + ')' : 'Time of Day · ' + TIME_LABELS[idx < 0 ? 0 : idx];
+}
+function uiTimeSet(mode) {
+  if (typeof timeSetMode === 'function') timeSetMode(mode, true);
+  uiTimeUpdate();
+  const idx = typeof TIME !== 'undefined' ? TIME_MODES.indexOf(TIME.mode) : 0;
+  uiToast('Time: ' + (TIME_LABELS[idx] || mode));
+  if (typeof renderFrame === 'function' && GAME.ready && UI.st !== ST.JOGO) {
+    if (typeof gamePose === 'function') gamePose();
+    R.cam.first = true; R.debug = 1;
+    renderFrame(); R.debug = 0; renderFrame();
+  }
+}
 function uiInit() {
   UI.el = $('ui'); UI.tag = $('tag'); UI.res = $('res'); UI.b0 = $('b0'); UI.b1 = $('b1');
   hudInit(); raceHudInit(); raceMenuInit(); uiWarmup();
@@ -91,6 +108,17 @@ function uiInit() {
     uiCarSet(UI.car, true);
     uiDriveSet(VEH.rwd);
   }
+  const tw = $('times'); UI.tmh = $('tmh');
+  if (tw && typeof TIME_MODES !== 'undefined') {
+    for (let i = 0; i < TIME_MODES.length; i++) {
+      const bt = document.createElement('button');
+      bt.type = 'button'; bt.textContent = TIME_LABELS[i];
+      bt.title = i === 0 ? 'Full 24h day/night cycle every 1 hour (30m day, 30m night)' : 'Fixed time of day: ' + TIME_LABELS[i];
+      bt.onclick = () => uiTimeSet(TIME_MODES[i]);
+      tw.appendChild(bt); UI.timeBtns.push(bt);
+    }
+    uiTimeUpdate();
+  }
   UI.b0.onclick = () => { if (UI.st === ST.INICIO) { sndStart(); uiSet(ST.JOGO); } else uiResume(); };
   UI.b1.onclick = () => benchStart();
   addEventListener('keydown', uiKey);
@@ -109,7 +137,7 @@ function uiSet(st) {
   UI.tag.textContent = st === ST.BENCH ? 'Benchmark: 60 s Showcase Lap - Esc cancels' : st === ST.FITA ? 'AI Showcase - R take wheel - Esc menu' : st === ST.POSE ? 'Pose ' + (UI.pose + 1) + ' - ' + POSES[UI.pose].nome + ' - 1-6 switch - Esc drive' : '';
   UI.tag.style.display = UI.tag.textContent ? 'block' : 'none';
   hudShow(st === ST.JOGO || st === ST.FITA || (st === ST.PAUSA && UI.back !== ST.BENCH));
-  raceHudShow(st === ST.JOGO); if (menu) raceMenuFill();
+  raceHudShow(st === ST.JOGO); if (menu) { raceMenuFill(); uiTimeUpdate(); }
   sndRun(st === ST.JOGO || st === ST.FITA || st === ST.BENCH);
   if (menu) UI.b0.focus(); else UI.b0.blur();
   _lastT = 0;
@@ -133,6 +161,7 @@ function uiKey(e) {
   if (c === 'KeyG' && raceOn()) { uiToast('The car stays until the race is over'); return; }
   if (c === 'KeyG') { uiCarSet((UI.car + 1) % CAR_LIST.length, false); return; }
   if (c === 'KeyN') { uiTraffic(); return; }
+  if (c === 'KeyO' && typeof TIME_MODES !== 'undefined') { uiTimeSet(TIME_MODES[(TIME_MODES.indexOf(TIME.mode) + 1) % TIME_MODES.length]); return; }
   if (c === 'KeyP') { uiPaintSet(carObj().paintIdx + 1); return; }
   if (c === 'KeyJ') { UI.stats = !UI.stats; hudStats(UI.stats); if (st !== ST.BENCH) perfAttach(UI.stats, 12); return; }
   if (st === ST.INICIO) return;

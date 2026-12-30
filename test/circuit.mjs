@@ -12,9 +12,9 @@ run(`
   var window = this, document = { getElementById() { return null; } }, location = { search: '' }, navigator = {};
   var GPUBufferUsage = { VERTEX: 32, INDEX: 16, UNIFORM: 64, STORAGE: 128, COPY_DST: 8 };
   var WORLD = { active: false }, CITY = {}, R = { cam: { pos: [0, 0, 0], fwd: [1, 0, 0] } }, GS = { replayOn: false, ai: false, keys: 0, speed: 0 }, SHOWN = {};
-  var CAR_PAINTS = [{ rgb: [1, 0, 0] }, { rgb: [0, 1, 0] }], CAR_LIST = ['toro', 'gt8', 'scarlatto', 'kaizen', 'nordring', 'aurelian', 'kestrel', 'zephyr', 'forro'].map(key => ({ key, name: key }));
+  var CAR_PAINTS = [{ rgb: [1, 0, 0] }, { rgb: [0, 1, 0] }], CAR_LIST = ['toro', 'gt8', 'scarlatto', 'kaizen', 'nordring', 'aurelian', 'kestrel', 'zephyr', 'forro', 'ct3'].map(key => ({ key, name: key }));
   var TCARS = {
-    types: [[2.05, 0.89, 2.6], [2.41, 0.92, 2.78], [2.32, 0.94, 2.75], [2.75, 0.98, 3.2], [2.23, 0.97, 2.56], [2.4, 0.98, 2.72], [2.34, 0.99, 2.65], [2.36, 0.97, 2.78], [2.5, 0.96, 2.855], [2.71, 0.98, 3.3], [2.37, 0.94, 2.73], [2.34, 0.98, 2.68]].map(([halfL, halfW, L], i) => ({ halfL, halfW, L, R: 0.33, sport: i > 3, weight: 1 })),
+    types: [[2.05, 0.89, 2.6], [2.41, 0.92, 2.78], [2.32, 0.94, 2.75], [2.75, 0.98, 3.2], [2.23, 0.97, 2.56], [2.4, 0.98, 2.72], [2.34, 0.99, 2.65], [2.36, 0.97, 2.78], [2.5, 0.96, 2.855], [2.71, 0.98, 3.3], [2.37, 0.94, 2.73], [2.34, 0.98, 2.68], [2.23, 0.97, 2.56], [2.26, 0.96, 2.46]].map(([halfL, halfW, L], i) => ({ halfL, halfW, L, R: 0.33, sport: i > 3, weight: 1 })),
     pool() {}, set() {}, show(k, on) { SHOWN[k] = on; }, place() {}, lights() {}, damage() {}, parkedShow() {}, bakeParked() {},
   };`);
 for (const f of ['00_math.js', '01_gpu.js', '10_track.js', '12_roads.js', '13_citygrid.js', '14_suburbs.js', '15_river.js', '16_highway.js', '34_city_b_lots.js', '40_vehicle.js', '41_impact.js', '42_ai.js', '43_traffic.js', '44_race_a_route.js', '44_race_b_rival.js', '44_race_c_rules.js', '46_circuit.js']) load(f);

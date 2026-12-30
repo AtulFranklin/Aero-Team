@@ -133,12 +133,16 @@ fn surf(in: V2F, ff: bool) -> Surface {
     case 8u: {   // cabin: 0 lining, 2 cloth, 3 soft touch, 4 leather
       s.rough = select(0.88, 0.60, a == 3u || a == 4u); s.ao = 0.45;
     }
-    case 9u: {   // lamps: 1 tail / brake, 2 daytime guide, 3 reverse, 4 indicator
+    case 9u: {   // lamps: 1 tail / brake, 2 daytime guide, 3 reverse, 4 indicator / amber marker
       s.rough = 0.25; s.coat = 0.8;
-      if (a == 1u) { s.emissive = 0.05 + 0.10 * O.p0.z + 0.75 * O.p0.x; }
-      else if (a == 2u) { s.emissive = 0.05 + 0.24 * O.p0.z; }
-      else if (a == 3u) { s.emissive = 0.55 * O.p0.y; }
+#ifndef PARKED
+      let hOn = max(O.p0.z * F.wb.w, sat(O.p0.z - 1.0));
+      if (a == 1u) { s.emissive = 0.20 * sat(hOn) + 0.88 * O.p0.x; }
+      else if (a == 2u) { s.emissive = 0.22 * sat(O.p0.z) + 0.55 * min(hOn, 1.6); }
+      else if (a == 3u) { s.emissive = 0.62 * O.p0.y; }
+      else if (a == 4u) { s.emissive = 0.24 * sat(hOn); }
       s.emissive *= 1.0 - smoothstep(0.42, 0.5, dentAmount(lp));   // smashed lamps go dark
+#endif
     }
     case 10u: { s.metal = 0.85; s.rough = 0.36; }
     case 11u: {   // twill carbon, weave fades out before it can shimmer
@@ -148,10 +152,19 @@ fn surf(in: V2F, ff: bool) -> Surface {
     }
     case 12u: {   // atlas decals: 0 plate, 1 cut-out script or badge, 2 lit taxi sign
       let t = textureSample(tAtlas, sLin, in.uv); if (a == 1u && t.a < 0.5) { discard; }
-      s.albedo = t.rgb * 0.8; s.rough = 0.4; s.coat = 0.3; if (a == 1u) { s.metal = 0.7; s.rough = 0.28; } if (a == 2u) { s.emissive = 0.10; }
+      s.albedo = t.rgb * 0.8; s.rough = 0.4; s.coat = 0.3; if (a == 1u) { s.metal = 0.7; s.rough = 0.28; }
+#ifndef PARKED
+      if (a == 2u) { s.emissive = mix(0.05, 0.45, F.tod.z); }
+#endif
     }
     case 13u: { s.rough = 0.96; s.ao = 0.35; }
-    case 14u: { s.metal = 0.25; s.rough = 0.14; s.coat = 0.8; s.emissive = 0.01 + 0.055 * O.p0.z; }   // projector lens
+    case 14u: {
+      s.metal = 0.25; s.rough = 0.14; s.coat = 0.8;
+#ifndef PARKED
+      let hOn = max(O.p0.z * F.wb.w, sat(O.p0.z - 1.0));
+      s.emissive = 0.01 + 0.65 * min(hOn, 1.8);
+#endif
+    }   // projector lens
     case 15u: { s.metal = 0.95; s.rough = 0.05; }
     case 16u: {   // grille: 0 honeycomb, 1 horizontal bars, 2 vertical bars
       let q = select(lp.xy, lp.zy, abs(nO.x) > abs(nO.z)); var bar = 0.0; var f = 0.0;

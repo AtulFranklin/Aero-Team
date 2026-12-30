@@ -32,7 +32,11 @@ const CAR_SPECS = [
     idle: 900, launch: 2900, redline: 8400, shiftUp: 8150, shiftDn: 5900, turbo: 0.36,
     gears: [3.20, 2.20, 1.62, 1.27, 1.02, 0.80], final: 4.10, tq: { base: 380, gain: 330, width: 2.7, cam: [18, 5.6, 1.6], k1: [6.9, 74], k2: [8.25, 420] } },
 ];
-CAR_SPECS.push(Object.assign({}, CAR_SPECS[0]));
+CAR_SPECS.push(Object.assign({}, CAR_SPECS[0]), {
+  engine: '4.0L flat-6', m: 1430, Izz: 2050, L: 2.460, a: 1.490, b: 0.970, tw: 1.550, h: 0.41, R: 0.342, mu: 1.56, clA: 0.56, front: 2.26, rear: 2.26, halfW: 0.97, rwd: 1,
+  idle: 900, launch: 3000, redline: 9000, shiftUp: 8800, shiftDn: 6400, turbo: 0,
+  gears: [3.75, 2.38, 1.72, 1.34, 1.11, 0.94], final: 3.97, tq: { base: 245, gain: 195, width: 4.4, cam: [30, 6.8, 1.5], k1: [8.3, 45], k2: [8.9, 420] },
+});
 // shared constants, a spec can override them. soft = body roll and pitch, 1 is a sports car
 const VP_BASE = { B: 9.8, C: 1.18, rev: 3.15, eff: 0.92, cdA: 0.51, crr: 0.013, brakeF: 0.62, soft: 1 };
 // live parameters of the selected car

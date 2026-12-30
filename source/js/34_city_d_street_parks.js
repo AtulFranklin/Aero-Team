@@ -249,6 +249,8 @@ Object.assign(Street.prototype, {
       b.rbox(x, h + 1.05, 0, 1.9, 0.35, 1.9, 0.15, 1);
       this.mat(CTM.GLASS, [0.16, 0.22, 0.25]);
       this.box(x - 0.85, x + 0.85, h - 0.3, h + 0.9, -0.85, 0.85);
+      this.mat(CTM.GLOW, [1, 0.82, 0.45], 155);
+      this.box(x - 0.25, x + 0.25, h + 0.92, h + 1.04, -0.25, 0.25);
     }
   },
   flag(k) {

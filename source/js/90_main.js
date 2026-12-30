@@ -79,7 +79,7 @@ function rafLoop(t) {
   let dt = _lastT ? (t - _lastT) / 1000 : 1 / 60; RT[3] = dt * 1000; if (dt > 0.05) dt = 0.05; _lastT = t;
   if (PERF.rec) perfFrameTimes(t);
   RT[2] = dt;
-  if (GAME.tick) GAME.tick(false); else { RT[1] = dt; RT[0] += dt; }
+  if (GAME.tick) GAME.tick(false); else { RT[1] = dt; RT[0] += dt; if (typeof timeAdvance === 'function') timeAdvance(dt); }
   renderFrame();
   if (GAME.ui) uiAfter(); else if (SND.ok) sndFrame();
   if (PERF.rec) perfJsTime();
@@ -126,6 +126,7 @@ window.__cap = {
   ui() { return { ligada: GAME.ui, estado: GAME.ui ? Object.keys(ST)[UI.st] : null, menu: GAME.ui && UI.el.style.display !== 'none', painel: HUD.vis, stats: HUD.stats, mudo: SND.mute, som: SND.ctx ? SND.ctx.state : 'nenhum', somOk: SND.ok, somVia: SND.P ? 'AudioWorklet' : SND.node ? 'ScriptProcessor' : null, tempoAudio: SND.ctx ? SND.ctx.currentTime : 0, pose: UI.pose, bench: UI.bench, pad: UI.padN, replay: GS.replayOn, gpuTempo: G.hasTS, perfOn: PERF.on, gpuVivo: PERF.live[0] }; },
   state() { const V = VEH; return { rpm: V.rpm, thr: V.ctl[0], brk: V.ctl[1], keys: GS.keys, voltas: V.laps, tempo: V.time, camPos: Array.from(R.cam.pos), camFwd: Array.from(R.cam.fwd), x: V.x, z: V.z, y: V.y, yaw: V.yaw, speed: Math.hypot(V.vx, V.vy), vx: V.vx, steer: V.steer, s: V.s, d: V.d, gear: V.gear, cam: GS.cam, rwd: V.rwd, car: V.car, lapS: V.lapS, off: V.offCount, hits: V.hits, tick: GS.tick60, zone: V.zone, brake: objParams(carObj().slotBody)[0], slip: Array.from(V.slip), particles: FX.pAlive, roll: V.roll, pitch: V.pitch, spin: V.spin[0] }; },
   dbg(name, scale, alpha) { setDebugView(name, scale, alpha); },
+  time(m) { if (typeof TIME === 'undefined') return null; if (m === undefined) return { mode: TIME.mode, hour: TIME.hour, day: TIME.day, lights: TIME.lights, night: TIME.night, head: TIME.head }; timeSetMode(m, true); return this.time(); },
   R, G, GAME, TRK, GS, VEH, FX, RT, renderFrame, SND, HUD, UI, PERF,
 };
 main();

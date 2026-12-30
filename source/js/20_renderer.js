@@ -1,5 +1,5 @@
 // Núcleo do renderizador diferido: recursos, uniformes de quadro, famílias de material e o grafo de passes.
-const SHADOW_RES = 2048, SHADOW_S_RES = 4096, ENV_RES = 512, ENV_MIPS = 7, SKY_W = 4096, SKY_H = 1024, VOL_DIST = 220;
+const SHADOW_RES = 2048, SHADOW_S_RES = 4096, ENV_RES = 512, ENV_MIPS = 7, SKY_W = 4096, SKY_H = 1024, ATM_W = 256, ATM_H = 256, VOL_DIST = 220;
 const SKY_EL0 = -0.14, SKY_ELR = PI / 2 + 0.14;
 const SH_DEFS = { SHADOW_RES: SHADOW_RES + '.0', ENV_MIPS: ENV_MIPS + '.0', ENV_MIP_K: (ENV_RES * 2 / (PI * 1.5)).toFixed(2), VOL_DIST: VOL_DIST + '.0', SKY_EL0: SKY_EL0.toFixed(5), SKY_ELR: SKY_ELR.toFixed(5) };
 const KIND = { GBUF: 0, SHADOW: 1, CUBE: 2 };
@@ -9,7 +9,7 @@ const OBJ_SLOTS = 256;   // player cars, props and pooled traffic
 const FRAME_FIELDS = [
   ['viewProj', 'm'], ['viewProjJ', 'm'], ['prevViewProj', 'm'], ['invViewProjJ', 'm'], ['view', 'm'], ['invView', 'm'], ['projJ', 'm'], ['invProjJ', 'm'],
   ['shadowVP', 'm4'], ['carInv', 'm'], ['carMat', 'm'],
-  ['camPos', 'v'], ['camFwd', 'v'], ['sunDir', 'v'], ['sunCol', 'v'], ['screen', 'v'], ['jitter', 'v'], ['misc', 'v'], ['wind', 'v'],
+  ['camPos', 'v'], ['camFwd', 'v'], ['sunDir', 'v'], ['sunCol', 'v'], ['moonDir', 'v'], ['moonCol', 'v'], ['tod', 'v'], ['wb', 'v'], ['screen', 'v'], ['jitter', 'v'], ['misc', 'v'], ['wind', 'v'],
   ['fog', 'v'], ['fogCol', 'v'], ['shadowP', 'v'], ['shadowSplit', 'v'], ['car', 'v'], ['car2', 'v'], ['post', 'v'], ['wm', 'v'], ['sunScr', 'v'], ['sh', 'v9'],
 ];
 const FR = { o: {}, data: null, size: 0 };
@@ -61,11 +61,14 @@ const bgOf = (pipe, g, res) => G.dev.createBindGroup({ layout: pipe.bgls[g], ent
 
 const R = {
   drawables: [], transparents: [], families: {}, frameIdx: 0, ready: false,
-  objData: new Float32Array(OBJ_SLOTS * 64), objCount: 1, passData: new Float32Array(16 * 64),
+  objData: new Float32Array(OBJ_SLOTS * 64), objCount: 1, passData: new Float32Array(18 * 64),
   ctx: { kind: 0, planes: new Float32Array(24), nPlanes: 4, cx: 0, cy: 0, cz: 0, cascade: 0, lod: 1 },
   dyn1: new Uint32Array(1), dyn2: new Uint32Array(1),
   cam: { view: m4(), proj: m4(), projJ: m4(), vp: m4(), vpJ: m4(), prevVp: m4(), inv: m4(), tmp: m4(), pos: new Float32Array(3), fwd: new Float32Array(3), fovy: 1, near: 0.1, first: true },
   sun: new Float32Array([-0.83, 0.26, -0.5]), sunCol: new Float32Array([1, 0.7, 0.4]),
+  moonDir: new Float32Array([0.6, 0.6, 0.5]), moonCol: new Float32Array([0, 0, 0, 0]),
+  shadowDir: new Float32Array([-0.92, 0.35, -0.15]), wb: new Float32Array([1, 1, 1, 0]),
+  carRev: 0, atmDirty: true, staticShadowDirty: false, envFlush: 0,
   casc: { vp: [m4(), m4(), m4(), m4()], splits: [12, 40, 130], texel: new Float32Array(4), view: m4(), tmp: m4(), focusOn: false, focus: new Float32Array(3) },
   cube: { pos: new Float32Array(3), cur: new Float32Array(3), face: 0, vp: m4(), view: m4(), proj: m4() },
   wind: new Float32Array([0.8, 0.6, 1.0]),   // direção (x,z) e força do vento; F.wind.w = tempo, F.misc.x = dt
@@ -150,7 +153,7 @@ function rendererInit() {
   R.sSky = dev.createSampler({ minFilter: 'linear', magFilter: 'linear', addressModeU: 'repeat', addressModeV: 'clamp-to-edge' });
   R.sCmp = dev.createSampler({ compare: 'less-equal', minFilter: 'linear', magFilter: 'linear' });
   R.sNear = dev.createSampler({});
-  R.frameBuf = mkBuf(FR.size, BU.U); R.objBuf = mkBuf(OBJ_SLOTS * 256, BU.U); R.passBuf = mkBuf(16 * 256, BU.U);
+  R.frameBuf = mkBuf(FR.size, BU.U); R.objBuf = mkBuf(OBJ_SLOTS * 256, BU.U); R.passBuf = mkBuf(18 * 256, BU.U);
   // alvos
   const T = R.tex = {};
   T.gA = mkTex(W, H, 'rgba8unorm-srgb'); T.gB = mkTex(W, H, 'rgba16float'); T.gC = mkTex(W, H, 'rgba8unorm'); T.gV = mkTex(W, H, 'rg16float'); T.depth = mkTex(W, H, 'depth32float');
@@ -162,10 +165,11 @@ function rendererInit() {
   T.env = dev.createTexture({ size: [ENV_RES, ENV_RES, 6], format: 'rgba16float', usage: TU.RT | TU.TB | TU.CS, mipLevelCount: ENV_MIPS + 1 });
   T.envDepth = mkTex(ENV_RES, ENV_RES, 'depth32float');
   T.sky = mkTex(SKY_W, SKY_H, 'rgba16float');
+  T.atm = mkTex(ATM_W, ATM_H, 'rgba16float');
   T.noise = mkTex(512, 512, 'rgba8unorm', TU.RT | TU.TB, { mipLevelCount: 10 });
   T.noise3 = dev.createTexture({ size: [64, 64, 64], dimension: '3d', format: 'rgba8unorm', usage: TU.RT | TU.TB });
   const V = R.view = {};
-  for (const k of ['gA', 'gB', 'gC', 'gV', 'depth', 'hdr', 'vel', 'mb', 'shadowS', 'sky', 'noise', 'envDepth']) V[k] = T[k].createView();
+  for (const k of ['gA', 'gB', 'gC', 'gV', 'depth', 'hdr', 'vel', 'mb', 'shadowS', 'sky', 'atm', 'noise', 'envDepth']) V[k] = T[k].createView();
   V.hist = T.hist.map(t => t.createView()); V.half = T.half.map(t => t.createView());
   V.shadow = T.shadow.createView({ dimension: '2d-array' }); V.shadowL = [0, 1, 2].map(i => T.shadow.createView({ dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1 }));
   V.env = T.env.createView({ dimension: 'cube' }); V.noise3 = T.noise3.createView({ dimension: '3d' });
@@ -226,8 +230,12 @@ function frameUniforms() {
   f.set(c.view, o.view); m4inv(c.tmp, c.view); f.set(c.tmp, o.invView); f.set(c.projJ, o.projJ); m4inv(c.tmp, c.projJ); f.set(c.tmp, o.invProjJ);
   let k = o.camPos; f[k] = c.pos[0]; f[k + 1] = c.pos[1]; f[k + 2] = c.pos[2]; f[k + 3] = RT[0];
   k = o.camFwd; f[k] = c.fwd[0]; f[k + 1] = c.fwd[1]; f[k + 2] = c.fwd[2]; f[k + 3] = c.near;
-  k = o.sunDir; f[k] = R.sun[0]; f[k + 1] = R.sun[1]; f[k + 2] = R.sun[2]; f[k + 3] = 0;
+  k = o.sunDir; f[k] = R.sun[0]; f[k + 1] = R.sun[1]; f[k + 2] = R.sun[2]; f[k + 3] = R.carRev;
   k = o.sunCol; f[k] = R.sunCol[0]; f[k + 1] = R.sunCol[1]; f[k + 2] = R.sunCol[2]; f[k + 3] = 1;
+  k = o.moonDir; f[k] = R.moonDir[0]; f[k + 1] = R.moonDir[1]; f[k + 2] = R.moonDir[2]; f[k + 3] = 0;
+  k = o.moonCol; f[k] = R.moonCol[0]; f[k + 1] = R.moonCol[1]; f[k + 2] = R.moonCol[2]; f[k + 3] = R.moonCol[3];
+  k = o.tod; if (typeof TIME !== 'undefined') { f[k] = TIME.hour / 24; f[k + 1] = TIME.day; f[k + 2] = TIME.lights; f[k + 3] = TIME.night; } else { f[k] = 0.72; f[k + 1] = 0.5; f[k + 2] = 0; f[k + 3] = 0; }
+  k = o.wb; f[k] = R.wb[0]; f[k + 1] = R.wb[1]; f[k + 2] = R.wb[2]; f[k + 3] = R.wb[3];
   k = o.screen; f[k] = W; f[k + 1] = H; f[k + 2] = 1 / W; f[k + 3] = 1 / H;
   k = o.misc; f[k] = RT[1]; f[k + 1] = R.frameIdx % 64; f[k + 2] = R.exposure; f[k + 3] = R.debug;
   k = o.shadowP; f[k] = R.casc.texel[0]; f[k + 1] = R.casc.texel[1]; f[k + 2] = R.casc.texel[2]; f[k + 3] = R.casc.texel[3];
@@ -244,7 +252,7 @@ function frameUniforms() {
 }
 // ---- cascatas de sombra (estáveis: esfera envolvente + encaixe em texel) ----
 const _cs = new Float32Array(3), _sv = new Float64Array(9);
-function lightView(o) { const v = _sv; v[0] = R.sun[0]; v[1] = R.sun[1]; v[2] = R.sun[2]; v[3] = 0; v[4] = 0; v[5] = 0; v[6] = 0; v[7] = 1; v[8] = 0; m4lookAtV(o, v); }
+function lightView(o) { const v = _sv, d = R.shadowDir || R.sun; v[0] = d[0]; v[1] = d[1]; v[2] = d[2]; v[3] = 0; v[4] = 0; v[5] = 0; v[6] = 0; v[7] = 1; v[8] = 0; m4lookAtV(o, v); }
 function orthoInto(o, l, r, b, t, n, f) { o.fill(0); o[0] = 2 / (r - l); o[5] = 2 / (t - b); o[10] = 1 / (n - f); o[12] = (l + r) / (l - r); o[13] = (t + b) / (b - t); o[14] = n / (n - f); o[15] = 1; }
 function cascadeSetup(i) {
   const c = R.cam, cs = R.casc, n = i === 0 ? c.near : cs.splits[i - 1], fa = cs.splits[i];
@@ -317,26 +325,29 @@ function apiFinish(enc) { return enc.finish(); }
 function apiCanvasView() { return G.ctx.getCurrentTexture().createView(); }
 function renderFrame() {
   const dev = G.dev, c = R.cam, D = R.pd;
+  if (typeof skySync === 'function') skySync();
+  if (R.staticShadowDirty) { R.staticShadowDirty = false; renderStaticShadow(); }
   frameUniforms();
   for (let i = 0; i < 3; i++) cascadeSetup(i);
   setPass(0, c.vpJ, c.pos);
   for (let i = 0; i < 3; i++) setPass(1 + i, R.casc.vp[i], c.pos);
-  // uma face do cubemap de ambiente por quadro (ciclo completo a cada 6 quadros)
-  // duas faces do cubemap de ambiente por quadro, cada uma na posição atual do carro (ciclo completo a cada 3 quadros)
-  const face = (R.frameIdx * 2) % 6; R.cube.cur.set(R.cube.pos);
-  for (let k = 0; k < 2; k++) { cubeSetup(face + k); setPass(5 + face + k, R.cube.vp, R.cube.cur); m4inv(R.cube.view, R.cube.vp); R.passData.set(R.cube.view, (11 + k) * 64); }
+  // duas faces do cubemap por quadro (ou todas as 6 ao saltar de hora no menu)
+  const nFaces = R.envFlush > 0 ? 6 : 2; if (R.envFlush > 0) R.envFlush--;
+  const face = nFaces === 6 ? 0 : (R.frameIdx * 2) % 6; R.cube.cur.set(R.cube.pos);
+  for (let k = 0; k < nFaces; k++) { cubeSetup(face + k); setPass(5 + face + k, R.cube.vp, R.cube.cur); m4inv(R.cube.view, R.cube.vp); R.passData.set(R.cube.view, (11 + k) * 64); }
   dev.queue.writeBuffer(R.frameBuf, 0, FR.data);
-  dev.queue.writeBuffer(R.passBuf, 0, R.passData, 0, 13 * 64);
+  dev.queue.writeBuffer(R.passBuf, 0, R.passData, 0, 17 * 64);
   dev.queue.writeBuffer(R.objBuf, 0, R.objData, 0, R.objCount * 64);
   for (let i = 0; i < R.preFrame.length; i++) R.preFrame[i]();
   const enc = apiEncoder();
+  if (R.atmDirty && R.post && R.post.atm) { R.atmDirty = false; fsPass(enc, D.atm, R.post.atm, R.post.atmBG); }
   // sombras
   for (let i = 0; i < 3; i++) {
     const p = apiPass(enc, D.shadow[i]);
     drawAll(p, ctxFrom(KIND.SHADOW, R.casc.vp[i], 6, c.pos, i), 1 + i, R.passBG); p.end();
   }
   // faces do cubemap de ambiente
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k < nFaces; k++) {
     const f = face + k; cubeSetup(f);
     const p = apiPass(enc, D.cube[f]);
     cubeSky(p, 11 + k);
@@ -357,6 +368,7 @@ function renderFrame() {
 R.preFrame = [];
 // renderiza o mapa de sombras estático do mundo (uma vez, depois que todas as malhas estáticas existem)
 function renderStaticShadow() {
+  R.staticShadowDirty = false;
   const ctr = new Float32Array([(TRK.bx0 + TRK.bx1) / 2, 0, (TRK.bz0 + TRK.bz1) / 2]);
   staticShadowSetup(); setPass(4, R.casc.vp[3], ctr);
   G.dev.queue.writeBuffer(R.frameBuf, 0, FR.data); G.dev.queue.writeBuffer(R.passBuf, 0, R.passData, 0, 12 * 64);

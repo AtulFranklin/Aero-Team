@@ -257,3 +257,21 @@ class MeshBuilder {
     return { vb, ib, count: this.ni, nv: this.nv, bounds: this.bounds() };
   }
 }
+
+// Static world light registry (populated during procedural world generation)
+const WORLD_LIGHTS = [];
+function worldLight(b, x, y, z, rad, r, g, bl, kind, dx, dy, dz, spot) {
+  const m = b && b.xf;
+  let wx = x, wy = y, wz = z, wdx = dx || 0, wdy = dy === undefined ? -1 : dy, wdz = dz || 0;
+  if (m) {
+    wx = m[0] * x + m[4] * y + m[8] * z + m[12];
+    wy = m[1] * x + m[5] * y + m[9] * z + m[13];
+    wz = m[2] * x + m[6] * y + m[10] * z + m[14];
+    const ax = m[0] * wdx + m[4] * wdy + m[8] * wdz;
+    const ay = m[1] * wdx + m[5] * wdy + m[9] * wdz;
+    const az = m[2] * wdx + m[6] * wdy + m[10] * wdz;
+    wdx = ax; wdy = ay; wdz = az;
+  }
+  const l = Math.hypot(wdx, wdy, wdz) || 1;
+  WORLD_LIGHTS.push(wx, wy, wz, rad, r, g, bl, kind || 0, wdx / l, wdy / l, wdz / l, spot || 0);
+}

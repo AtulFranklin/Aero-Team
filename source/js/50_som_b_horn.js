@@ -16,6 +16,7 @@ function hornCore(sr) {
     [440, 554, 2.1, 2800],
     [466, 587, 1.9, 2950],
     [430, 540, 1.9, 2700],
+    [440, 554, 1.8, 2850],
   ];
   const BEEPS = [660, 660, 990]; // by signal: none, count, go
   const s = new Float64Array(12),

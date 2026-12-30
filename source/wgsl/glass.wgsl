@@ -17,7 +17,12 @@ fn shade(in: V2F, ff: bool) -> vec4f {
   var env = textureSampleLevel(tEnv, sClamp, R, select(0.8, 0.3, lamp)).rgb; env = mix(vec3f(lum(env)), env, 0.7);
   if (!lamp) { env = max(env, shIrr(normalize(R + vec3f(0.0, 0.5, 0.0))) * mix(0.15, 0.6, sat(R.y * 0.5 + 0.5))); }
   let L = F.sunDir.xyz; let H = normalize(L + V); let nl = sat(dot(N, L));
-  let spec = F.sunCol.rgb * nl * sunShadow(in.wpos, N, in.pos.xy, nl) * fr * min(dGGX(sat(dot(N, H)), 0.003) * vSmith(nv, nl, 0.003), 14.0);
+  var spec = F.sunCol.rgb * nl * sunShadow(in.wpos, N, in.pos.xy, nl) * fr * min(dGGX(sat(dot(N, H)), 0.003) * vSmith(nv, nl, 0.003), 14.0);
+  let mL = F.moonDir.xyz; let mnl = sat(dot(N, mL));
+  if (F.moonCol.w > 0.01 && mnl > 0.0) {
+    let mH = normalize(mL + V);
+    spec += F.moonCol.rgb * mnl * fr * min(dGGX(sat(dot(N, mH)), 0.004) * vSmith(nv, mnl, 0.004), 10.0);
+  }
   return vec4f((env * fr + spec) * select(0.35, 1.0, ff), 0.0);
 #endif
 }

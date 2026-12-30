@@ -75,12 +75,11 @@ fn surf(in: V2F, ff: bool) -> Surface {
     // translucidez: a folha de fora da copa atravessada pelo sol fica verde-viva (contraluz com cor, sem silhueta preta)
     // (o passe de luz devolve ~1,7 × sss do sol de frente: ~20% atravessa)
     s.sss = (0.26 + 0.12 * sat(-nvd * 2.0)) * (0.12 + 0.88 * ao * ao) * mix(0.45, 1.0, nearK);
-    // contraluz: olhando para o lado do sol, as folhas de fora da copa (atravessadas pela luz) ficam verde-amareladas
-    let back = smoothstep(0.15, 0.8, dot(-Vd, F.sunDir.xyz)) * ao * ao;
+    // contraluz: olhando para o lado do sol (apenas com sol acima do horizonte)
+    let sunLit = sat(F.sunDir.y * 6.0) * F.tod.y;
+    let back = smoothstep(0.15, 0.8, dot(-Vd, F.sunDir.xyz)) * ao * ao * sunLit;
     s.albedo = mix(s.albedo, s.albedo * vec3f(1.28, 1.22, 0.66), back * 0.7);
-    // luz atravessando a borda da copa: brilho verde-amarelado nas folhas de fora e do alto quando se olha contra o sol
-    // (o mapa de sombras deixaria a copa inteira na própria sombra; radiância = albedo × emissive × 16 ≈ 25% do sol direto)
-    s.emissive = 0.05 * smoothstep(0.35, 0.9, dot(-Vd, F.sunDir.xyz)) * ao * ao * ao * smoothstep(1.5, 5.0, in.ext.z);
+    s.emissive = 0.05 * smoothstep(0.35, 0.9, dot(-Vd, F.sunDir.xyz)) * ao * ao * ao * smoothstep(1.5, 5.0, in.ext.z) * sunLit;
     // brilho pontual: parte das folhas é lustrosa (cera) e pega o sol; o resto é fosco
     s.rough = mix(0.95, 0.7, smoothstep(0.7, 0.85, cell) * ao); s.ao = max(ao, 0.58) * mix(0.88, 1.0, nearK);
     // face de trás da folha: um pouco mais clara e fosca

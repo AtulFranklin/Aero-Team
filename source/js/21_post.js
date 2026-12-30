@@ -10,7 +10,7 @@ function postInit() {
   D.blurH = mkPassDesc(1, null, false, 'blurH'); D.blurH.colorAttachments[0].view = V.half[1];
   D.blurV = mkPassDesc(1, null, false, 'blurV'); D.blurV.colorAttachments[0].view = V.half[2];
   P.light = mkPost('light', { SSR: '' }, [HDR]);
-  P.lightBG = [0, 1].map(i => bgOf(P.light, 0, [R.frameBuf, V.gA, V.gB, V.gC, V.depth, V.shadow, V.shadowS, R.sCmp, V.half[2], V.env, V.sky, R.sClamp, R.sSky, V.hist[i]]));
+  P.lightBG = [0, 1].map(i => bgOf(P.light, 0, [R.frameBuf, V.gA, V.gB, V.gC, V.depth, V.shadow, V.shadowS, R.sCmp, V.half[2], V.env, V.sky, R.sClamp, R.sSky, V.hist[i], V.atm, V.noise, R.sLin]));
   P.taa = mkPost('taa', {}, [HDR, 'rg16float']);
   P.taaBG = [0, 1].map(i => bgOf(P.taa, 0, [R.frameBuf, V.hdr, V.hist[i], V.gV, V.depth, R.sClamp]));
   D.taa = [0, 1].map(i => { const d = mkPassDesc(2, null, false, 'taa'); d.colorAttachments[0].view = V.hist[i]; d.colorAttachments[1].view = V.vel; return d; });
@@ -47,7 +47,10 @@ function postInit() {
   D.final = mkPassDesc(1, null, false, 'final');
   // cubemap: céu + pré-filtro
   P.cubeSky = mkPost('cubesky', {}, [HDR], { depthStencil: { format: 'depth32float', depthWriteEnabled: false, depthCompare: 'always' } });
-  P.cubeSkyBG = dev.createBindGroup({ layout: P.cubeSky.bgls[0], entries: [{ binding: 0, resource: { buffer: R.frameBuf } }, { binding: 1, resource: { buffer: R.passBuf, size: 64 } }, { binding: 2, resource: V.sky }, { binding: 3, resource: R.sSky }] });
+  P.cubeSkyBG = dev.createBindGroup({ layout: P.cubeSky.bgls[0], entries: [{ binding: 0, resource: { buffer: R.frameBuf } }, { binding: 1, resource: { buffer: R.passBuf, size: 64 } }, { binding: 2, resource: V.sky }, { binding: 3, resource: R.sSky }, { binding: 4, resource: V.atm }, { binding: 5, resource: V.noise }, { binding: 6, resource: R.sClamp }, { binding: 7, resource: R.sLin }] });
+  P.atm = mkPost('atmbake', {}, [HDR]);
+  P.atmBG = bgOf(P.atm, 0, [R.frameBuf]);
+  D.atm = mkPassDesc(1, null, false, 'atm'); D.atm.colorAttachments[0].view = V.atm;
   P.envBlur = mkPost('envblur', {}, [HDR]);
   const eb = new Float32Array(6 * 8 * 64);
   const AX = [[0, 0, -1, 0, -1, 0, 1, 0, 0], [0, 0, 1, 0, -1, 0, -1, 0, 0], [1, 0, 0, 0, 0, 1, 0, 1, 0], [1, 0, 0, 0, 0, -1, 0, -1, 0], [1, 0, 0, 0, -1, 0, 0, 0, 1], [-1, 0, 0, 0, -1, 0, 0, 0, -1]];
@@ -60,6 +63,7 @@ function postInit() {
   for (let f = 0; f < 6; f++) { D.envMip[f] = []; for (let m = 1; m <= ENV_MIPS; m++) { const d = mkPassDesc(1, null, false, 'envMip'); d.colorAttachments[0].view = V.envFace[f][m]; D.envMip[f][m] = d; } }
   P.dynA = new Uint32Array(1);
   P.dbg = mkPost('dbg', {}, [G.fmt]); P.dbgBuf = mkBuf(16, BU.U, new Float32Array([1, 0, 0, 0]));
+  if (typeof lightsInit === 'function') lightsInit();
 }
 // depuração: mostra uma textura (nome em R.view, ou 'hist0', 'half2', 'bl0'...) no lugar da imagem final
 function setDebugView(name, scale, alpha) {
@@ -82,6 +86,7 @@ function postFrame(enc) {
   if (R.decals.length) { const p = apiPass(enc, D.decal); p.setBindGroup(0, R.globBG); R.dyn1[0] = 0; p.setBindGroup(1, R.passBG, R.dyn1, 0, 1); for (let i = 0; i < R.decals.length; i++) R.decals[i].draw(p); p.end(); }
   fsPass(enc, D.half, P.half, P.halfBG); fsPass(enc, D.blurH, P.blurH, P.blurHBG); fsPass(enc, D.blurV, P.blurV, P.blurVBG);
   fsPass(enc, D.light, P.light, P.lightBG[prev]);
+  if (typeof lightsDraw === 'function') lightsDraw(enc);
   if (R.transparents.length) {
     const p = apiPass(enc, D.trans); p.setBindGroup(0, R.globBG); R.dyn1[0] = 0; p.setBindGroup(1, R.passBG, R.dyn1, 0, 1); R.dyn2[0] = 0; p.setBindGroup(2, R.objBG, R.dyn2, 0, 1);
     for (let i = 0; i < R.transparents.length; i++) R.transparents[i].draw(p); p.end();

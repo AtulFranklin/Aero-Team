@@ -367,7 +367,7 @@ const CAT_ROW=1/16;
 const catPlate=i=>[(i%3)*0.333+0.004,((i/3)|0)*CAT_ROW+0.002,(i%3)*0.333+0.329,((i/3)|0)*CAT_ROW+0.0605];
 const catScript=i=>[(i%2)*0.5,(3+((i/2)|0))*CAT_ROW,(i%2)*0.5+0.5,(4+((i/2)|0))*CAT_ROW];
 const CAT_CITY=CAR_TXT.length, // plate of every car in traffic
-CAT_BADGE=[0.75,0.5,1,0.6875],CAT_CHEETAH=[0.5,0.5,0.75,0.75],CAT_CHEETAH_CAP=[0.5,0.75,0.75,1],CAT_STEED=[0.75,0.7,1,0.86],CAT_STEED_CAP=[0.75,0.86,0.88,1],CAT_V8=[0.88,0.86,1,1],CAT_R6=[0.02,0.64,0.145,0.765],CAT_KZN_CAP=[0.16,0.64,0.285,0.765],CAT_S6=[0.3,0.78,0.425,0.88],CAT_KST_L=[0.01,0.77,0.145,0.85],CAT_T4=[0.155,0.77,0.285,0.85],CAT_FORRO_P=[0.004,0.887,0.332,0.949],CAT_FORRO_S=[0.34,0.945,0.495,1],CAT_TAXI=[0,0.5,0.5,0.625];
+CAT_BADGE=[0.75,0.5,1,0.6875],CAT_CHEETAH=[0.5,0.5,0.75,0.75],CAT_CHEETAH_CAP=[0.5,0.75,0.75,1],CAT_STEED=[0.75,0.7,1,0.86],CAT_STEED_CAP=[0.75,0.86,0.88,1],CAT_V8=[0.88,0.86,1,1],CAT_R6=[0.02,0.64,0.145,0.765],CAT_KZN_CAP=[0.16,0.64,0.285,0.765],CAT_S6=[0.3,0.78,0.425,0.88],CAT_KST_L=[0.01,0.77,0.145,0.85],CAT_T4=[0.155,0.77,0.285,0.85],CAT_FORRO_P=[0.004,0.887,0.332,0.949],CAT_FORRO_S=[0.34,0.945,0.495,1],CAT_CT3_B=[0.3,0.635,0.415,0.76],CAT_CT3_CAP=[0.422,0.635,0.525,0.738],CAT_CT3_P=[0.004,0.953,0.327,0.998],CAT_CT3_S=[0.338,0.875,0.495,0.938],CAT_TAXI=[0,0.5,0.5,0.625];
 function carAtlas(){const W=1024,H=1024,c=document.createElement('canvas');c.width=W;c.height=H;
 const g=c.getContext('2d'),F=(px,w,it)=>(it?'italic ':'')+w+' '+px+'px "Helvetica Neue", Arial, sans-serif';
 g.textBaseline='middle';g.textAlign='center';
@@ -378,6 +378,7 @@ g.fillText(txt,x+w/2+14,y+h/2+2,w-60);};
 CAR_TXT.concat([['','CTY 418']]).forEach((t,i)=>{drawP(catPlate(i),t[1]);if(!t[0])return;
 const s=catScript(i);g.fillStyle='#e6e9ee';g.font=F(44,700,true);g.fillText(t[0],((s[0]+s[2])/2)*W,((s[1]+s[3])/2)*H,460);});
 drawP(CAT_FORRO_P,'FORRO V10');
+drawP(CAT_CT3_P,'PYN CT3');
 // badge: dark roundel with a wing chevron
 const bx=896,by=608;g.fillStyle='#c9ccd2';g.beginPath();g.arc(bx,by,88,0,TAU);g.fill();
 g.fillStyle='#101216';g.beginPath();g.arc(bx,by,78,0,TAU);g.fill();g.fillStyle='#e2b54a';g.beginPath();
@@ -405,9 +406,35 @@ g.fillStyle='#121418';g.beginPath();g.arc(228,719,54,0,TAU);g.fill();
 g.strokeStyle='#cfd4dc';g.lineWidth=4;g.stroke();
 g.fillStyle='#dfe3ea';g.font=F(36,800);g.fillText('KZN',228,720);
 g.fillStyle='#ffffff';g.font=F(56,800,true);g.fillText('S6',371,852);
-// KESTREL / T4 badges and Toro Forro script
+// KESTREL / T4 badges, Toro Forro script and Poyone CT3 elephant-eagle emblems
 const cTxt=(t,x,y,px,mw)=>{g.font=F(px,800,true);g.lineWidth=3;g.strokeStyle='#dce1e8';g.strokeText(t,x,y,mw);g.fillStyle='#2a2f37';g.fillText(t,x,y,mw);};
 cTxt('KESTREL',79,829,34,132);cTxt('T4',225,829,52,120);cTxt('TORO',427,996,52,150);
+cTxt('P O Y O N E',426,913,22,150);cTxt('CT3',426,942,26,120);
+const elEagle=(cx,cy,s)=>{
+  // spread eagle wings above + elephant head, flared ears, twin tusks & curled trunk below
+  g.fillStyle='#d8ae44';g.beginPath();
+  for(const d of[-1,1]){g.moveTo(cx+d*s*0.08,cy-s*0.18);g.quadraticCurveTo(cx+d*s*0.56,cy-s*0.52,cx+d*s*0.92,cy-s*0.36);g.lineTo(cx+d*s*0.76,cy-s*0.14);g.lineTo(cx+d*s*0.86,cy-s*0.02);g.lineTo(cx+d*s*0.58,cy+s*0.04);g.lineTo(cx+d*s*0.24,cy-s*0.06);g.closePath();}
+  g.fill();
+  // eagle crown & sharp beak
+  g.fillStyle='#f4d474';g.beginPath();g.moveTo(cx,cy-s*0.58);g.lineTo(cx+s*0.16,cy-s*0.42);g.lineTo(cx+s*0.06,cy-s*0.36);g.lineTo(cx+s*0.22,cy-s*0.44);g.lineTo(cx+s*0.12,cy-s*0.2);g.lineTo(cx-s*0.12,cy-s*0.2);g.lineTo(cx-s*0.16,cy-s*0.42);g.closePath();g.fill();
+  // elephant ears + broad brow + curled trunk
+  g.fillStyle='#e5e8ee';g.beginPath();
+  g.moveTo(cx-s*0.18,cy-s*0.16);g.bezierCurveTo(cx-s*0.56,cy-s*0.14,cx-s*0.58,cy+s*0.28,cx-s*0.22,cy+s*0.24);
+  g.lineTo(cx-s*0.12,cy+s*0.36);g.bezierCurveTo(cx-s*0.14,cy+s*0.66,cx+s*0.06,cy+s*0.8,cx+s*0.26,cy+s*0.68);
+  g.bezierCurveTo(cx+s*0.34,cy+s*0.6,cx+s*0.22,cy+s*0.5,cx+s*0.14,cy+s*0.58);
+  g.bezierCurveTo(cx+s*0.06,cy+s*0.64,cx+s*0.03,cy+s*0.48,cx+s*0.12,cy+s*0.36);
+  g.lineTo(cx+s*0.22,cy+s*0.24);g.bezierCurveTo(cx+s*0.58,cy+s*0.28,cx+s*0.56,cy-s*0.14,cx+s*0.18,cy-s*0.16);g.closePath();g.fill();
+  // ivory tusks
+  g.fillStyle='#fffaf0';for(const d of[-1,1]){g.beginPath();g.moveTo(cx+d*s*0.14,cy+s*0.22);g.quadraticCurveTo(cx+d*s*0.38,cy+s*0.44,cx+d*s*0.24,cy+s*0.56);g.quadraticCurveTo(cx+d*s*0.26,cy+s*0.4,cx+d*s*0.09,cy+s*0.26);g.closePath();g.fill();}
+  g.fillStyle='#101216';for(const d of[-1,1]){g.beginPath();g.arc(cx+d*s*0.12,cy-s*0.02,Math.max(1.5,s*0.045),0,TAU);g.fill();}
+};
+// shield badge (hood crest) at [0.3, 0.635, 0.415, 0.76] -> center 366, 714
+g.fillStyle='#d8ae44';g.beginPath();g.moveTo(318,660);g.lineTo(414,660);g.lineTo(412,728);g.quadraticCurveTo(404,760,366,772);g.quadraticCurveTo(328,760,320,728);g.closePath();g.fill();
+g.fillStyle='#14171d';g.beginPath();g.moveTo(324,666);g.lineTo(408,666);g.lineTo(406,725);g.quadraticCurveTo(398,754,366,765);g.quadraticCurveTo(334,754,326,725);g.closePath();g.fill();
+g.fillStyle='#9e181d';g.fillRect(326,668,80,14);elEagle(366,718,46);
+// center-lock wheel roundel at [0.422, 0.635, 0.525, 0.738] -> center 485, 703
+g.fillStyle='#111419';g.beginPath();g.arc(485,703,48,0,TAU);g.fill();
+g.strokeStyle='#d8ae44';g.lineWidth=3.5;g.beginPath();g.arc(485,703,42,0,TAU);g.stroke();elEagle(485,703,38);
 g.fillStyle='#f2b705';
 g.fillRect(0,512,512,128);
 g.fillStyle='#121212';

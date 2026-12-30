@@ -17,12 +17,163 @@ def strip_wgsl(s: str) -> str:
 
 
 def strip_js(s: str) -> str:
-  lines = []
-  for line in s.split('\n'):
-    stripped = line.lstrip()
-    if stripped and not re.match(r'^//(?!#)', stripped):
-      lines.append(stripped)
-  return '\n'.join(lines)
+  # Preserve newlines for ASI safety while stripping // comments and redundant inline spaces
+  out = []
+  n = len(s)
+  i = 0
+  prev_tok = ''  # previous significant char or word ('id', 'num', ')', ']', '++', '--')
+  rx_words = {'return', 'case', 'throw', 'typeof', 'void', 'delete', 'in', 'of', 'else', 'yield', 'await', 'export', 'default', 'new', 'do'}
+  punct = set('=+-*/<>!&|^%?:,;()[]{}\n.~')
+
+  def is_id(ch: str) -> bool:
+    return ch.isalnum() or ch in '_$'
+
+  def skip_tpl(idx: int) -> int:
+    # idx points just after opening backtick
+    out.append('`')
+    while idx < n:
+      ch = s[idx]
+      if ch == '\\' and idx + 1 < n:
+        out.append(s[idx:idx + 2])
+        idx += 2
+      elif ch == '$' and idx + 1 < n and s[idx + 1] == '{':
+        out.append('${')
+        idx += 2
+        depth = 1
+        while idx < n and depth > 0:
+          c = s[idx]
+          if c == "'" or c == '"':
+            q = c
+            out.append(c)
+            idx += 1
+            while idx < n:
+              cc = s[idx]
+              if cc == '\\' and idx + 1 < n:
+                out.append(s[idx:idx + 2])
+                idx += 2
+              elif cc == q:
+                out.append(cc)
+                idx += 1
+                break
+              else:
+                out.append(cc)
+                idx += 1
+          elif c == '`':
+            idx = skip_tpl(idx + 1)
+          elif c == '{':
+            depth += 1
+            out.append(c)
+            idx += 1
+          elif c == '}':
+            depth -= 1
+            out.append(c)
+            idx += 1
+          else:
+            out.append(c)
+            idx += 1
+      elif ch == '`':
+        out.append('`')
+        return idx + 1
+      else:
+        out.append(ch)
+        idx += 1
+    return idx
+
+  while i < n:
+    ch = s[i]
+    if ch in ' \t\r':
+      i += 1
+      continue
+    if ch == '\n':
+      if out and out[-1] != '\n':
+        out.append('\n')
+      i += 1
+      continue
+    if ch == '/' and i + 1 < n and s[i + 1] == '/':
+      j = s.find('\n', i)
+      i = n if j < 0 else j
+      continue
+    if ch == '/' and i + 1 < n and s[i + 1] == '*':
+      j = s.find('*/', i + 2)
+      i = n if j < 0 else j + 2
+      continue
+    if ch == "'" or ch == '"':
+      q = ch
+      out.append(ch)
+      i += 1
+      while i < n:
+        c = s[i]
+        if c == '\\' and i + 1 < n:
+          out.append(s[i:i + 2])
+          i += 2
+        elif c == q:
+          out.append(c)
+          i += 1
+          break
+        else:
+          out.append(c)
+          i += 1
+      prev_tok = q
+      continue
+    if ch == '`':
+      i = skip_tpl(i + 1)
+      prev_tok = '`'
+      continue
+    if ch == '/' and (prev_tok == '' or (prev_tok not in (')', ']', 'num', '++', '--', "'", '"', '`') and prev_tok != 'id') or prev_tok in rx_words):
+      # Regex literal (note: if prev_tok is a keyword like 'return', it's regex; if 'id', it's division)
+      out.append('/')
+      i += 1
+      in_cls = False
+      while i < n:
+        c = s[i]
+        if c == '\\' and i + 1 < n:
+          out.append(s[i:i + 2])
+          i += 2
+        elif c == '[':
+          in_cls = True
+          out.append(c)
+          i += 1
+        elif c == ']':
+          in_cls = False
+          out.append(c)
+          i += 1
+        elif c == '/' and not in_cls:
+          out.append('/')
+          i += 1
+          while i < n and s[i].isalpha():
+            out.append(s[i])
+            i += 1
+          break
+        else:
+          out.append(c)
+          i += 1
+      prev_tok = 'rx'
+      continue
+    if is_id(ch):
+      j = i + 1
+      while j < n and is_id(s[j]):
+        j += 1
+      word = s[i:j]
+      if out and (is_id(out[-1][-1]) or out[-1][-1] == '#'):
+        out.append(' ')
+      out.append(word)
+      prev_tok = word if word in rx_words else ('num' if ch.isdigit() else 'id')
+      i = j
+      continue
+    # Punctuator
+    if s[i:i + 2] in ('++', '--') and out and out[-1][-1] in ('+', '-'):
+      pass
+    if ch in ('+', '-') and out and out[-1][-1] == ch:
+      out.append(' ')
+    out.append(ch)
+    if s[i:i + 2] in ('++', '--'):
+      out.append(ch)
+      prev_tok = s[i:i + 2]
+      i += 2
+    else:
+      prev_tok = ch
+      i += 1
+  return ''.join(out).strip()
 
 
 def opt(flag: str, default: str) -> str:

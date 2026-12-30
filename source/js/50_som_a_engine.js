@@ -189,7 +189,7 @@ function engCore(sr) {
       bite: 1.0,
     },
   ];
-  ENG.push(ENG[0]);
+  ENG.push(ENG[0], Object.assign({}, ENG[3], { red: 9000 }));
   // one ring buffer pair (outward, back) per runner and per pipe segment
   const LINES = MAXC + SEG * 2,
     BL = 1 << Math.ceil(Math.log2(sr * 0.008)),

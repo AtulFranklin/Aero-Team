@@ -14,8 +14,8 @@ run(`
   var window = this, document = { getElementById() { return null; } }, location = { search: '' }, navigator = {};
   var GPUBufferUsage = { VERTEX: 32, INDEX: 16, UNIFORM: 64, STORAGE: 128, COPY_DST: 8 };
   var WORLD = { active: false }, CITY = {}, R = { cam: { pos: [0, 0, 0], fwd: [1, 0, 0] } }, GS = { replayOn: false, ai: false, keys: 0, speed: 0 };
-  var CAR_PAINTS = [{ rgb: [1, 0, 0] }], CAR_LIST = ['toro', 'gt8', 'scarlatto', 'kaizen', 'nordring', 'aurelian', 'kestrel', 'zephyr', 'forro'].map(key => ({ key, name: key }));
-  var SIZES = [[2.05, 0.89, 2.6, 0.315], [2.41, 0.92, 2.78, 0.325], [2.32, 0.94, 2.75, 0.365], [2.75, 0.98, 3.2, 0.345], [2.23, 0.97, 2.56, 0.324], [2.4, 0.98, 2.72, 0.332], [2.34, 0.99, 2.65, 0.34], [2.36, 0.97, 2.78, 0.35], [2.5, 0.96, 2.855, 0.345], [2.7, 1.0, 3.3, 0.386], [2.38, 0.94, 2.73, 0.33], [2.34, 1.01, 2.68, 0.342]];
+  var CAR_PAINTS = [{ rgb: [1, 0, 0] }], CAR_LIST = ['toro', 'gt8', 'scarlatto', 'kaizen', 'nordring', 'aurelian', 'kestrel', 'zephyr', 'forro', 'ct3'].map(key => ({ key, name: key }));
+  var SIZES = [[2.05, 0.89, 2.6, 0.315], [2.41, 0.92, 2.78, 0.325], [2.32, 0.94, 2.75, 0.365], [2.75, 0.98, 3.2, 0.345], [2.23, 0.97, 2.56, 0.324], [2.4, 0.98, 2.72, 0.332], [2.34, 0.99, 2.65, 0.34], [2.36, 0.97, 2.78, 0.35], [2.5, 0.96, 2.855, 0.345], [2.7, 1.0, 3.3, 0.386], [2.38, 0.94, 2.73, 0.33], [2.34, 1.01, 2.68, 0.342], [2.23, 0.97, 2.56, 0.324], [2.26, 0.96, 2.46, 0.342]];
   var TCARS = {
     types: SIZES.map(([halfL, halfW, L, R], i) => ({ halfL, halfW, L, R, sport: i > 3, weight: [5, 6, 5, 3][i] || 1 })),
     pool() {}, set() {}, show() {}, place() {}, lights() {}, damage() {}, parkedShow(p, on) { p.gone = !on; },

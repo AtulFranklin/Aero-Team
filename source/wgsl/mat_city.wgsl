@@ -203,15 +203,17 @@ fn facadeSurf(in: V2F, N: vec3f, T: vec3f, ray: vec3f, dist: f32, near: f32) -> 
     let rel = (q - vec2f(w.x0, w.y0)) / vec2f(w.x1 - w.x0, w.y1 - w.y0); let gx = abs(fract(rel.x * w.mx + 0.5) - 0.5) / w.mx * (w.x1 - w.x0);
     let gy = abs(fract(rel.y * w.my + 0.5) - 0.5) / w.my * (w.y1 - w.y0);
     let bar = sat((w.bar - min(min(gx, gy), -dq * 0.8)) / fw + 0.5) * (1.0 - lod * 0.7);
-    // room behind the pane
-    let lit = step(0.8, hs); let h = roomHit(vec3f(q, 0.02), ray, vec3f(size.x, size.y - 0.25, 4.5)); let dimm = 1.0 - 0.6 * h.p.z / 4.5;
+    // room behind the pane: progressively illuminated from dusk into night with warm/cool variety
+    let winThr = mix(0.99, 0.44, F.tod.z);
+    let lit = step(winThr, hs); let h = roomHit(vec3f(q, 0.02), ray, vec3f(size.x, size.y - 0.25, 4.5)); let dimm = 1.0 - 0.6 * h.p.z / 4.5;
     let rc = mix(vec3f(0.4, 0.37, 0.33), vec3f(0.34, 0.24, 0.17), fract(hs * 13.0)); var room = rc * dimm;
     if (h.face == 3u) { room = rc * 1.3; } if (h.face == 0u && boxd(h.p.xy, vec2f(size.x * (0.3 + 0.4 * fract(hs * 31.0)), 1.6), vec2f(0.45, 0.35)) < 0.0) { room *= 0.4; }
     let drop = (0.12 + 0.75 * fract(hs * 5.3)) * step(0.42, fract(hs * 9.1)); let blind = step(1.0 - drop, rel.y); let swag = step(0.55, fract(hs * 3.7)) * step(0.5 - 0.24 * fract(hs * 17.0), abs(rel.x - 0.5));
     let cloth = mix(vec3f(0.55, 0.52, 0.46), vec3f(0.3, 0.33, 0.37), fract(hs * 21.0)) * (0.86 + 0.14 * sin(select(q.x * 34.0, q.y * 105.0, blind > 0.5)) * (1.0 - smoothstep(0.006, select(0.05, 0.02, blind > 0.5), fw)));
     let cov = max(blind, swag);
-    let dark = mix(room * 0.16, cloth * 0.5, cov); let lamp = vec3f(1.1, 0.82, 0.52) * mix(room * 1.7, cloth * 0.85, cov);
-    if (lit > 0.5) { glow(&g, lamp, 0.55); } else { g.albedo = mix(dark, vec3f(0.05, 0.065, 0.08), lod * 0.6); }
+    let tint = mix(vec3f(1.15, 0.80, 0.46), select(vec3f(1.05, 0.88, 0.62), vec3f(0.74, 0.88, 1.15), fract(hs * 29.0) > 0.72), fract(hs * 11.3));
+    let dark = mix(room * mix(0.04, 0.16, F.tod.y), cloth * mix(0.15, 0.5, F.tod.y), cov); let lamp = tint * mix(room * 1.75, cloth * 0.88, cov);
+    if (lit > 0.5) { glow(&g, lamp, mix(0.45, 0.68, F.tod.z) * F.tod.z); } else { g.albedo = mix(dark, mix(vec3f(0.012, 0.016, 0.022), vec3f(0.05, 0.065, 0.08), F.tod.y), lod * 0.6); }
     g.rough = 0.05 + 0.04 * fract(hs * 7.0); g.coat = 1.0 - bar; g.ao = 0.85; g.normal = normalize(N + (T * (fract(hs * 41.0) - 0.5) + vec3f(0.0, fract(hs * 23.0) - 0.5, 0.0)) * 0.025);
     g.albedo = mix(g.albedo, trim * (0.85 + 0.2 * hs), bar); g.emissive *= 1.0 - bar; g.rough = mix(g.rough, 0.5, bar);
     // shade thrown by the lintel
@@ -228,11 +230,17 @@ fn curtainSurf(in: V2F, N: vec3f, T: vec3f, ray: vec3f, dist: f32) -> Surface {
   let span = 1.0 - smoothstep(0.95 - aa, 0.95 + aa, f.y); let big = select(4.0, 1.0, sty == 1u); let gx = in.uv.x / (md.x * big);
   let col = 1.0 - smoothstep(0.32, 0.32 + aa, abs(fract(gx + 0.5) - 0.5) * md.x * big);
   var fr = max(1.0 - smoothstep(0.035, 0.035 + aa, fx), (1.0 - smoothstep(0.03, 0.03 + aa, min(f.y, abs(f.y - 0.95)))) * select(1.0, 0.4, sty == 2u)) * (1.0 - far * 0.6); if (sty == 1u) { fr = max(fr, col); }
-  let sky = in.col.rgb; var g = sky * vec3f(0.92, 0.96, 1.08) * (0.5 + 0.35 * hs); let blind = step(0.72, fract(hs * 7.1)) * step(md.y - (0.3 + 1.6 * fract(hs * 3.1)), f.y);
-  g = mix(g, vec3f(0.42, 0.41, 0.38), blind * 0.6);
-  let h = roomHit(vec3f(f, 0.02), ray, vec3f(md.x, md.y, 6.0)); let lit = step(0.86, hs) * (1.0 - span);
+  let sky = in.col.rgb * mix(0.24, 1.0, F.tod.y); var g = sky * vec3f(0.92, 0.96, 1.08) * (0.5 + 0.35 * hs); let blind = step(0.72, fract(hs * 7.1)) * step(md.y - (0.3 + 1.6 * fract(hs * 3.1)), f.y);
+  g = mix(g, vec3f(0.42, 0.41, 0.38) * mix(0.2, 1.0, F.tod.y), blind * 0.6);
+  let h = roomHit(vec3f(f, 0.02), ray, vec3f(md.x, md.y, 6.0));
+  let flH = h1(vec2f(id.y, seed * 31.0)); let suite = mix(hs, flH, 0.36);
+  let lit = step(mix(0.99, 0.55, F.tod.z), suite) * (1.0 - span);
   s.albedo = mix(g, sky * 0.34, span * 0.85); s.metal = mix(0.6, 0.4, span) * (1.0 - blind * 0.6); s.rough = mix(0.05 + 0.05 * fract(hs * 11.0), 0.22, span); s.coat = 0.6 * (1.0 - span);
-  if (lit > 0.5) { var g2 = s; glow(&g2, vec3f(1.0, 0.86, 0.62) * select(0.5, 1.6, h.face == 3u) * (1.0 - 0.5 * h.p.z / 6.0), 0.5); s.albedo = g2.albedo; s.emissive = g2.emissive; s.metal = 0.1; }
+  if (lit > 0.5) {
+    let offC = mix(vec3f(1.06, 0.86, 0.60), vec3f(0.76, 0.90, 1.08), fract(hs * 13.7));
+    var g2 = s; glow(&g2, offC * select(0.55, 1.55, h.face == 3u) * (1.0 - 0.5 * h.p.z / 6.0), mix(0.4, 0.62, F.tod.z) * F.tod.z);
+    s.albedo = g2.albedo; s.emissive = g2.emissive; s.metal = 0.1;
+  }
   let rim = select(vec3f(0.3, 0.31, 0.33), mix(vec3f(0.45, 0.43, 0.39), vec3f(0.16, 0.17, 0.19), step(0.5, fract(seed * 5.0))), sty == 1u);
   s.albedo = mix(s.albedo, rim, fr); s.metal = mix(s.metal, select(0.6, 0.0, sty == 1u), fr); s.rough = mix(s.rough, 0.45, fr); s.emissive *= 1.0 - fr; s.coat *= 1.0 - fr;
   s.normal = normalize(N + (T * (hs - 0.5) + vec3f(0.0, fract(hs * 3.7) - 0.5, 0.0)) * 0.014 * (1.0 - fr)); s.ao = 1.0 - 0.2 * fr; return s;
@@ -289,7 +297,8 @@ fn surf(in: V2F, ff: bool) -> Surface {
   let pu = wp.xz + wp.yy * vec2f(0.71, -0.53); let n1 = textureSample(tNoise, sLin, pu * 0.21); let n2 = textureSample(tNoise, sLin, pu * 2.1);
   if (id == 2u) {
     let W = matB(in.mat) * 25.5; let typ = (in.mat >> 8u) & 255u; let seed = matC(in.mat); let fw = max(length(vec2f(fwidth(in.uv.x), fwidth(in.uv.y))), 1e-3);
-    glow(&s, shopRoom(vec3f(clamp(in.uv.x, 0.01, W - 0.01), clamp(in.uv.y, 0.01, 3.24), 0.02), ray, W, typ, seed, fw), 1.0);
+    let shut = mix(1.0, 0.28, step(0.88, seed) * F.tod.w);
+    glow(&s, shopRoom(vec3f(clamp(in.uv.x, 0.01, W - 0.01), clamp(in.uv.y, 0.01, 3.24), 0.02), ray, W, typ, seed, fw), mix(0.75, 1.15, F.tod.z) * shut);
     s.rough = 0.045; s.coat = 1.0; s.ao = 0.9;
     let sm = smoothstep(0.55, 0.8, n1.b); s.rough += 0.05 * sm; return s;
   }
@@ -303,7 +312,7 @@ fn surf(in: V2F, ff: bool) -> Surface {
     s.rough = 0.12 + matA(in.mat) * 0.8 + 0.08 * n2.r; s.metal = matB(in.mat); s.coat = matC(in.mat); return s;
   }
   if (id == 7u) {
-    let t = textureSampleBias(tAtlas, sLin, in.uv, -0.7); s.albedo = mix(in.col.rgb * (0.88 + 0.2 * n1.r), t.rgb, t.a); s.emissive = mix(matB(in.mat), matA(in.mat), t.a); s.rough = 0.4; s.ao = 1.0; return s;
+    let t = textureSampleBias(tAtlas, sLin, in.uv, -0.7); s.albedo = mix(in.col.rgb * (0.88 + 0.2 * n1.r), t.rgb, t.a); s.emissive = mix(matB(in.mat), matA(in.mat), t.a) * mix(0.12, 1.15, F.tod.z) * F.tod.z; s.rough = 0.4; s.ao = 1.0; return s;
   }
   if (id == 8u) {
     let lamp = (in.mat >> 8u) & 255u; let on = signalOn(lamp, step(0.5, matB(in.mat)), f32(in.mat >> 24u)); let q = in.uv * 2.0 - 1.0; let r = length(q);
@@ -312,9 +321,18 @@ fn surf(in: V2F, ff: bool) -> Surface {
       mask = mix(mask, step(abs(abs(q.x) - (0.72 - f.y) * 0.45), 0.09), legs); }
     if (lamp == 4u) { mask = max(step(boxd(q, vec2f(0.0, -0.3), vec2f(0.34, 0.36)), 0.0), step(abs(fract((q.x + 0.36) / 0.18) - 0.5), 0.36) * step(abs(q.x), 0.36) * step(-0.1, q.y) * step(q.y, 0.72 - abs(q.x) * 0.6));
       }
-    s.albedo = mix(vec3f(0.012), c * mix(0.07, 1.0, on), mask); s.emissive = mask * on * mix(0.75, 0.5, r); s.rough = 0.25; s.coat = 0.6; return s;
+    s.albedo = mix(vec3f(0.012), c * mix(0.07, 1.0, on), mask); s.emissive = mask * on * mix(0.75, 0.5, r) * mix(0.9, 1.3, F.tod.z); s.rough = 0.25; s.coat = 0.6; return s;
   }
-  if (id == 9u) { s.albedo = in.col.rgb; s.emissive = matA(in.mat); s.rough = 0.4; return s; }
+  if (id == 9u) {
+    let beacon = step(0.65, in.col.r) * step(in.col.g, 0.22) * step(in.col.b, 0.15) * step(18.0, wp.y);
+    let pulse = 0.2 + 0.8 * pow(0.5 + 0.5 * sin(F.camPos.w * 2.5 + wp.x * 0.11 + wp.z * 0.07), 3.0);
+    let k = F.tod.z * select(1.0, pulse, beacon > 0.5);
+    let offCol = mix(vec3f(0.24, 0.25, 0.27), vec3f(0.25, 0.04, 0.03), beacon);
+    s.albedo = mix(offCol, in.col.rgb, sat(k * 1.4));
+    s.emissive = matA(in.mat) * k * mix(1.0, 1.25, F.tod.w);
+    s.rough = mix(0.15, 0.4, F.tod.z);
+    return s;
+  }
   if (id == 10u) {
     let band = matA(in.mat) * 2.55; let f = fract(in.uv.x / max(band, 0.02)); let aa = fwidth(in.uv.x / max(band, 0.02)); let k = select(0.0, smoothstep(0.25 - aa, 0.25 + aa, abs(f - 0.5)), band > 0.05);
     s.albedo = mix(in.col.rgb, vec3f(0.68, 0.65, 0.58), k) * (0.8 + 0.25 * n1.r) * (0.9 + 0.2 * n2.r); s.rough = 0.92; s.sss = 0.35; s.ao = in.col.a; return s;

@@ -482,6 +482,7 @@ function propsBuild() {
         mb.mat(2, 110, 150); col(mb, 0.16, 0.17, 0.19); Bx(mb, a + 0.25, a + 0.37, 0, hG, vF - 0.13, vF + 0.05); Bx(mb, c - 0.37, c - 0.25, 0, hG, vF - 0.13, vF + 0.05); Bx(mb, a + 0.25, c - 0.25, hG - 0.1, hG, vF - 0.13, vF + 0.05);
         mb.mat(2, 128, 128); col(mb, 0.1, 0.1, 0.11); Bx(mb, a + bw / 2 - 0.4, a + bw / 2 + 0.4, hG - 0.62, hG - 0.52, vF - 0.42, vF - 0.14);
         mb.mat(6, 150, 0); col(mb, 1.0, 0.86, 0.6); Bx(mb, a + bw / 2 - 0.34, a + bw / 2 + 0.34, hG - 0.64, hG - 0.62, vF - 0.4, vF - 0.18);
+        if (b % 2 === 0) { trackPos(a + bw / 2, 0, o5); worldLight(null, a + bw / 2 - 60, hG - 0.72 + o5[1], vF - 0.28, 15, 36, 30, 20, 2, 0, -1, 0, 0); }
         mb.mat(2, 110, 150); col(mb, 0.2, 0.21, 0.23); Bx(mb, a - 0.11, a + 0.11, hS + 0.3, hT, vF + 0.74, vF + 0.92); if (b === nBay - 1) Bx(mb, c - 0.11, c + 0.11, hS + 0.3, hT, vF + 0.74, vF + 0.92);
         if (b % 5 === 2) { mb.mat(1, 0, 0, 60); col(mb, 1, 1, 1); mb.cyl(a + 0.36, 0, vF - 0.17, 0.055, hS + 0.3, 0.055, 6, false, false); }
         sign(md, a + bw / 2 + 0.75, hG + 0.12, vF - 0.13, -1.5, 0, 0, 0.56, 'g' + b);
@@ -817,6 +818,8 @@ function propsBuild() {
     // postes de luz altos atrás dos boxes e da arquibancada
     for (const [s, d] of [[-70, 33.5], [0, 33.5], [70, 33.5], [-95, -22], [95, -22], [140, 20]]) at(mb, s, d, 0, m => {
       const sg = d > 0 ? -1 : 1;     // lado para onde os refletores apontam (a pista)
+      trackPos(s, 0, o5);
+      worldLight(null, s - 60, 18.6 + o5[1], d + sg * 1.0, 82, 720, 680, 590, 1, 0, -0.45, sg * 0.89, 0.22);
       // fuste cônico com base, escada de marinheiro e plataforma
       m.mat(1); col(m, 1, 1, 1); m.cyl(0, -0.5, 0, 0.2, 18.2, 0.1, 10, false, true);
       m.mat(3); col(m, 0.5, 0.5, 0.48); Bx(m, -0.5, 0.5, -0.6, 0.25, -0.5, 0.5);

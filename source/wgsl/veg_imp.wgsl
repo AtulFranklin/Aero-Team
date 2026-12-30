@@ -95,9 +95,10 @@ fn surf(in: V2F, ff: bool) -> Surface {
   let ab = textureSampleBias(tImpA, sImp, in.uv, L.x, 3.0).a;
   let edge = 1.0 - smoothstep(0.5, 0.92, ab);
   s.sss = 0.24 * nt.a * mix(0.3, 1.0, edge) * mix(1.0, 0.4, far);
-  let back = smoothstep(0.15, 0.8, dot(-Vd, F.sunDir.xyz)) * edge * nt.a * (1.0 - 0.6 * far);
+  let sunLit = sat(F.sunDir.y * 6.0) * F.tod.y;
+  let back = smoothstep(0.15, 0.8, dot(-Vd, F.sunDir.xyz)) * edge * nt.a * (1.0 - 0.6 * far) * sunLit;
   s.albedo = mix(s.albedo, s.albedo * vec3f(1.28, 1.22, 0.66), back * 0.7);
-  s.emissive = 0.04 * back;   // luz atravessando a borda da copa (como na malha)
+  s.emissive = 0.04 * back;
   s.rough = mix(0.9, 0.95, nt.a) + 0.04 * far; s.ao = mix(1.0, 0.8, far * (1.0 - edge));
   return s;
 }

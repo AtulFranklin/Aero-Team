@@ -87,6 +87,7 @@ function hwyLamp(S, p) {
     for (const k of [-1, 1]) S.box(-0.17, 0.17, 10.3, 10.42, k * 3 - 0.55, k * 3 + 0.55);
     S.mat(CTM.GLOW, [1, 0.86, 0.64], 190);
     for (const k of [-1, 1]) S.box(-0.13, 0.13, 10.26, 10.3, k * 3 - 0.5, k * 3 + 0.5);
+    worldLight(S.b, 0, 10.0, 0, 32, 120, 102, 74, 2, 0, -1, 0, 0);
   });
 }
 // post on the outside, arm over one carriageway, x runs to the right of travel, panels face the traffic
@@ -104,7 +105,7 @@ function hwyGantries(S, done) {
         const x = names.length > 1 ? 4 + k * 5.2 : 5.6;
         S.mat(CTM.PAINT, [0.3, 0.31, 0.32], 110, 150);
         S.box(x - 2.5, x + 2.5, 6.9, 8.6, 0.1, 0.15);
-        S.sign(n, x, 6.9, 0.17, 5, 1.7);
+        S.sign(n, x, 6.9, 0.17, 5, 1.7, 34);
       });
     });
     solidAdd(p[0] - p[4] * dir * post, p[2] + p[3] * dir * post, 0.3, SOLID_FIRM);

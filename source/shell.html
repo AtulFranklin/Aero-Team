@@ -35,10 +35,10 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.4 -ap
 #paints{display:flex;gap:.55em;justify-content:center;align-items:center;margin:1.0em 0 .1em;flex-wrap:wrap}
 #paints button{width:1.9em;height:1.9em;padding:0;margin:0;border-radius:50%;border:2px solid rgba(255,255,255,.28);cursor:pointer;transition:transform .12s,border-color .12s}
 #paints button.on{border-color:#fff;transform:scale(1.18);box-shadow:0 0 12px rgba(255,255,255,.45)}
-#drives,#cars,#rivals{display:flex;gap:.55em;justify-content:center;align-items:center;margin:.6em 0 .1em;flex-wrap:wrap}
-#drives button,#cars button,#rivals button{font:inherit;font-size:.88em;font-weight:600;letter-spacing:.04em;color:#ddd;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.22);border-radius:1.4em;padding:.34em 1.1em;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
-#drives button.on,#cars button.on{background:#f5b81c;color:#111;border-color:#f5b81c;box-shadow:0 0 12px rgba(245,184,28,.35)}
-#races{margin-top:1.1em}#rivals small{margin-left:.7em;font-weight:400;color:#f5b81c}#ui #mine{margin:1.1em 0 .5em}#races p{margin:.2em 0 .5em;opacity:.85}
+#drives,#cars,#rivals,#times{display:flex;gap:.55em;justify-content:center;align-items:center;margin:.6em 0 .1em;flex-wrap:wrap}
+#drives button,#cars button,#rivals button,#times button{font:inherit;font-size:.88em;font-weight:600;letter-spacing:.04em;color:#ddd;background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.22);border-radius:1.4em;padding:.34em 1.1em;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+#drives button.on,#cars button.on,#times button.on{background:#f5b81c;color:#111;border-color:#f5b81c;box-shadow:0 0 12px rgba(245,184,28,.35)}
+#races{margin-top:1.1em}#rivals small{margin-left:.7em;font-weight:400;color:#f5b81c}#ui #mine,#ui #tmh{margin:1.1em 0 .5em}#races p{margin:.2em 0 .5em;opacity:.85}
 #res{display:none;margin:0 0 1.4em;padding:1em 1.4em;border-radius:.8em;background:rgba(255,255,255,.07)}
 #res table{margin:0 auto}#res th,#res td{padding:.2em 1.1em;text-align:right}#res td{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}#res p{margin:.7em 0 0}
 #ui .bt{margin-top:1.3em}
@@ -55,7 +55,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.4 -ap
 <canvas id="hg"></canvas><canvas id="hs"></canvas><div id="tag"></div>
 <div id="ui"><div>
 <h1>Aero Team</h1>
-<p class="sub" id="spec">Nine cars, one open world</p>
+<p class="sub" id="spec">Ten cars, one open world</p>
 <div id="res"></div>
 <div class="cols">
 <div><h2>Keyboard</h2><table>
@@ -84,6 +84,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.4 -ap
 <tr><td>P</td><td>Cycle Factory Paint</td></tr>
 <tr><td>G</td><td>Next Car</td></tr>
 <tr><td>T</td><td>Switch AWD / RWD</td></tr>
+<tr><td>O</td><td>Cycle Time of Day</td></tr>
 <tr><td>N</td><td>Traffic and People: Off / Normal / Busy</td></tr>
 <tr><td>M</td><td>Mute / Unmute Audio</td></tr>
 <tr><td>J</td><td>Performance HUD</td></tr>
@@ -102,6 +103,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.4 -ap
 <div id="cars"></div>
 <div id="paints"></div>
 <div id="drives"></div>
+<h2 id="tmh">Time of Day</h2>
+<div id="times"></div>
 <div class="bt"><button id="b0">Drive</button><button id="b1">Benchmark</button><button id="b2">Quit Race</button></div>
 </div></div>
 <script>

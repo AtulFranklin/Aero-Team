@@ -122,6 +122,7 @@ class Villa extends House {
     this.box(t, x + 0.36, x + 0.4, y + 0.95, y + 1.1, 0.06, 0.12);
     this.mat(t, CTM.GLOW, AMBER, 90);
     this.box(t, x + 0.78, x + 0.9, y + 1.75, y + 1.98, 0, 0.12);
+    if (this.seed > 0.35) worldLight(t, x + 0.84, y + 1.85, 0.35, 9.5, 15, 11, 6, 0, 0, -1, 0, 0);
     t.weight(0);
   }
   // box with four patterned walls per storey: rows = [[front, right, back, left] per floor]

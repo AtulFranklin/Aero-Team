@@ -59,9 +59,10 @@ fn surf(in: V2F, ff: bool) -> Surface {
   // algumas folhas lustrosas (brilho do sol), a maioria fosca; translucidez nas folhas de fora
   s.rough = mix(0.92, 0.66, step(0.78, fract(in.col.a * 37.3 + in.ext.y * 11.1))); s.ao = max(ao, 0.5);
   s.sss = (0.3 + 0.12 * sat(-nvd * 2.0)) * (0.12 + 0.88 * ao * ao);
-  let back = smoothstep(0.15, 0.8, dot(-Vd, F.sunDir.xyz)) * ao * ao;   // contraluz: folha atravessada pelo sol, verde-amarelada
+  let sunLit = sat(F.sunDir.y * 6.0) * F.tod.y;
+  let back = smoothstep(0.15, 0.8, dot(-Vd, F.sunDir.xyz)) * ao * ao * sunLit;
   alb = mix(alb, alb * vec3f(1.16, 1.12, 0.78), back * 0.6);
-  s.emissive = 0.05 * smoothstep(0.35, 0.9, dot(-Vd, F.sunDir.xyz)) * ao * ao * ao * smoothstep(1.5, 5.0, in.ext.z);   // luz atravessando (ver veg_tree)
+  s.emissive = 0.05 * smoothstep(0.35, 0.9, dot(-Vd, F.sunDir.xyz)) * ao * ao * ao * smoothstep(1.5, 5.0, in.ext.z) * sunLit;
   if (!ff) { alb = alb * vec3f(1.06, 1.08, 0.95) + 0.002; s.rough = 0.92; }   // verso: mais claro e fosco
   s.albedo = alb * (0.7 + 0.3 * ao);
   return s;

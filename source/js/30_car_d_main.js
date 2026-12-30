@@ -91,7 +91,7 @@ function carSelect(idx) {
   if (old) C.setPaint(old.paintIdx);
   return CAR_IDX;
 }
-[TORO, GT8, SCARLATTO, KAIZEN, NORDRING, AURELIAN, KESTREL, ZEPHYR, FORRO].forEach((S, i) => CAR_LIST.push(carMake(S, i)));
+[TORO, GT8, SCARLATTO, KAIZEN, NORDRING, AURELIAN, KESTREL, ZEPHYR, FORRO, CT3].forEach((S, i) => CAR_LIST.push(carMake(S, i)));
 const CAR = CAR_LIST[0];
 BUILD.push(async () => {
   const P = CAR_GPU; P.fam = mkFamily('car', { src: 'mat_car', noCube: true }); P.body = objSlot();
@@ -100,7 +100,7 @@ BUILD.push(async () => {
   for (const c of CAR_LIST) { c.slotBody = P.body; c.slotSteer = P.steer; }
   P.tex = carAtlas();
   R.drawables.push({ draw(pass, ctx) { const C = CAR_LIST[CAR_IDX]; if (!C.set || P.hidden || (ctx.kind === KIND.SHADOW && ctx.cascade === 3)) return; pass.setBindGroup(3, carBind()); C.set.draw(pass, ctx); } });
-  carSelect(GAME.mode === 'car' && /^\d$/.test(Q.get('car')) ? +Q.get('car') : CAR_IDX);
+  carSelect(GAME.mode === 'car' && /^\d+$/.test(Q.get('car')) ? +Q.get('car') : CAR_IDX);
   const M = m4(); for (let k = 0; k < 2; k++) CAR_LIST[CAR_IDX].place(M, CAR_Z4, CAR_Z4);
   if (GAME.mode === 'car') carStudio();
 });

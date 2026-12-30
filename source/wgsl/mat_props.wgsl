@@ -143,8 +143,16 @@ fn surf(in: V2F, ff: bool) -> Surface {
     s.metal = mix(0.25, 0.62, glassy) + frame * 0.5; s.rough = mix(0.42, 0.07 + 0.05 * ph, glassy); s.coat = glassy;
     s.normal = normalize(N + vec3f(ph - 0.5, 0.0, fract(ph * 3.7) - 0.5) * 0.02 * glassy);   // cada vidro levemente fora de prumo
     s.ao *= 1.0 - 0.25 * frame;
+    if (F.tod.z > 0.02 && glassy > 0.2 && blind < 0.5 && ph > 0.52) {
+      let wc = mix(vec3f(0.98, 0.84, 0.58), vec3f(0.78, 0.90, 1.05), fract(ph * 11.7));
+      s.albedo = mix(s.albedo, wc, F.tod.z * 0.72);
+      s.emissive = 0.24 * F.tod.z;
+    }
   } else if (id == 6u) {
-    s.albedo = in.col.rgb; s.emissive = matA(in.mat); s.rough = 0.3;
+    let on = F.tod.z;
+    s.albedo = mix(vec3f(0.18, 0.19, 0.21), in.col.rgb, on);
+    s.emissive = matA(in.mat) * on * mix(1.0, 1.35, F.tod.w);
+    s.rough = mix(0.15, 0.3, on);
   } else if (id == 7u) {
     if (ff) {
       let t = textureSampleBias(tAtlas, sLin, in.uv, -0.8);

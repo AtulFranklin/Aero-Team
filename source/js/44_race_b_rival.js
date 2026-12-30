@@ -1,6 +1,6 @@
 // The other race car. It keeps its slot in the traffic pool but drives itself: engine, gears, grip and brakes from
 // CAR_SPECS, a speed plan for the racing line, and a side step around whatever is in the way.
-const RV_GRIP = [0.65, 0.74, 0.69, 0.72, 0.74, 0.74, 0.72, 0.68, 0.66], // share of the tyre grip each driver dares to use
+const RV_GRIP = [0.65, 0.74, 0.69, 0.72, 0.74, 0.74, 0.72, 0.68, 0.66, 0.73], // share of the tyre grip each driver dares to use
   RV_BRAKE = 0.82, // braking against cornering grip
   RV_TURN = 1.15, // grip kept back for corrections
   RV_POWER = 0.98, // engine force left after wheelspin and shifts
