@@ -114,12 +114,18 @@ function worldPicture() {
   return c;
 }
 function mapWater(g, xMax = TRK.bx1 + 80) {
-  const [x0, z0, w0] = RIVER_LINE[0],
+  const p0 = RIVER_ARM[0],
+    a0 = Math.atan2(p0[3], p0[2]),
     far = [];
   g.fillStyle = RH_WATER;
   g.beginPath();
-  g.arc(x0, z0, w0, PI / 2, PI * 1.5);
-  for (let x = x0; x <= xMax; x += 20) {
+  g.arc(p0[0], p0[1], p0[4], a0 + PI / 2, a0 + PI * 1.5);
+  for (let i = 1; i < RIVER_ARM.length - 1; i++) {
+    const [x, z, tx, tz, w] = RIVER_ARM[i];
+    g.lineTo(x + tz * w, z - tx * w);
+    far.push([x - tz * w, z + tx * w]);
+  }
+  for (let x = 1660; x <= xMax; x += 20) {
     riverLineQ(x, _rv);
     g.lineTo(x, _rv[0] - _rv[2]);
     far.push([x, _rv[0] + _rv[2]]);
@@ -283,6 +289,7 @@ function worldMapPrep() {
   };
   if (ROADS.cityBox) grow(ROADS.cityBox);
   if (typeof SUBURBS !== 'undefined') for (const [, ...b] of SUBURBS) grow(b);
+  if (typeof SW_SUB !== 'undefined') grow(SW_SUB.box);
   WMAP.bounds = [x0 - 120, z0 - 120, x1 + 160, z1 + 120];
   let tx0 = 1e9,
     tz0 = 1e9,
@@ -296,7 +303,7 @@ function worldMapPrep() {
   }
   WMAP.trkCx = (tx0 + tx1) / 2;
   WMAP.trkCz = (tz0 + tz1) / 2;
-  const major = new Set(['Old Town', 'Downtown', 'Fernhill', 'Maple Ridge', 'East Highway', 'South Highway', 'Lakeside', 'Forest Loop']);
+  const major = new Set(['Old Town', 'Downtown', 'Fernhill', 'Maple Ridge', 'Briarwood', 'East Highway', 'South Highway', 'Lakeside', 'Forest Loop']);
   const seen = new Map();
   for (const d of ROADS.districts) {
     if (d.name === 'South Highway') continue;
@@ -398,6 +405,12 @@ function worldMapDraw() {
   if (typeof SUBURBS !== 'undefined') {
     g.fillStyle = '#121a21';
     for (const [, x0, z0, x1, z1] of SUBURBS) g.fillRect(x0, z0, x1 - x0, z1 - z0);
+    if (typeof SW_SUB !== 'undefined') {
+      g.beginPath();
+      SW_SUB.poly.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z)));
+      g.closePath();
+      g.fill();
+    }
   }
   if (ROADS.cityBox) {
     const [cx0, cz0, cx1, cz1] = ROADS.cityBox;

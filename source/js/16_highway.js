@@ -21,6 +21,8 @@ const HW = {
   wall: 0.3, // half thickness of the median barrier
 };
 const BRIDGE = { x: 1900, z: -228, x1: 1796, z1: 241, y: 22, y1: 30, crest: 3, tx: 0, tz: 0, L: 0 };
+const BRIDGE2 = { x: 1329, z: 268, x1: 1196, z1: 41, y: 0, y1: 0, crest: 0, tx: 0, tz: 0, L: 0, s0: 0 };
+const BRIDGES = [BRIDGE, BRIDGE2];
 const HW_CTRL = [
   [1840, -1756],
   [1905, -1715],
@@ -52,7 +54,11 @@ const SHW = {
   west: 3, // south half of the west country road
   eastAt: [1716, 449], // T-junction on East Highway
   to: [-795, -427], // T-junction on the west road
-  gap: 6, // half length of the T-junction pad on East Highway
+  exits: [
+    [-1115, 1087], // SE exit to Briarwood
+    [-1202, 914], // NW exit to Briarwood
+  ],
+  gap: 6, // half length of the T-junction pad
 };
 const SHW_CTRL = [
   [1782, 545],
@@ -118,20 +124,33 @@ function hwyPlan() {
     dryH,
     HW.grade,
   );
-  // even climb with a soft crest between the abutments
+  // even climb with a soft crest between the main bridge abutments, steady grade over the upstream gorge
   for (let i = i0; i <= i1; i++) {
     const u = (pts[i][5] - B.s0) / B.L;
     pts[i][1] = lerp(pts[i0][1], pts[i1][1], u * u * (3 - 2 * u)) + B.crest * (0.5 - 0.5 * Math.cos(u * TAU));
   }
+  const B2 = BRIDGE2,
+    j0 = near(B2.x, B2.z),
+    j1 = near(B2.x1, B2.z1);
+  [B2.x, B2.y, B2.z] = pts[j0];
+  [B2.x1, B2.y1, B2.z1] = pts[j1];
+  B2.L = pts[j1][5] - pts[j0][5];
+  B2.s0 = pts[j0][5];
+  const blen2 = Math.hypot(B2.x1 - B2.x, B2.z1 - B2.z);
+  B2.tx = (B2.x1 - B2.x) / blen2;
+  B2.tz = (B2.z1 - B2.z) / blen2;
+  for (let i = j0; i <= j1; i++) pts[i][1] = lerp(B2.y, B2.y1, (pts[i][5] - B2.s0) / B2.L);
   const N = pts.length - 1,
     { slim, taper, gap } = HW;
   pts.forEach((p, i) => {
     const end = Math.min(i, N - i),
-      cut = Math.abs(i - it) <= gap || Math.abs(i - itS) <= SHW.gap;
+      cut = Math.abs(i - it) <= gap || Math.abs(i - itS) <= SHW.gap,
+      onB = (i >= i0 && i <= i1) || (i >= j0 && i <= j1),
+      rail = (i >= i0 - 44 && i <= i1 + 20) || (i >= j0 - 10 && i <= j1 + 10);
     p[6] = lerp(HW.slimHw, HW.hw, smooth(slim, slim + taper, end));
-    p[7] = (i >= i0 && i <= i1 ? HW_DECK : 0) | (end >= slim + taper && !cut ? HW_MEDIAN : 0) | (i >= i0 - 44 && i <= i1 + 20 ? HW_RAIL : 0);
+    p[7] = (onB ? HW_DECK : 0) | (end >= slim + taper && !cut ? HW_MEDIAN : 0) | (rail ? HW_RAIL : 0);
   });
-  ROADS.hwy = { pts, T, it, itS, i0, i1, side };
+  ROADS.hwy = { pts, T, it, itS, i0, i1, j0, j1, side };
   // street from the rim of the city, square on both ends
   const x0 = HW.door[0] + ROAD_HW[RK.AVENUE] + CITY_R,
     x1 = pts[it][0] - HW.hw - TEE_R,
@@ -168,28 +187,32 @@ function southHwyPlan() {
       ]),
     ),
     line = { pts, L: pts[pts.length - 1][5] };
+  const N = pts.length - 1,
+    { slim, taper } = HW,
+    near = (x, z) => pts.reduce((m, p, i) => (Math.hypot(p[0] - x, p[2] - z) < Math.hypot(pts[m][0] - x, pts[m][2] - z) ? i : m), 0),
+    exitIdx = SHW.exits.map(([x, z]) => near(x, z));
   roadDrape(
     line,
     [
       [0, E[1], 16],
+      ...exitIdx.map(k => [pts[k][5], dryH(pts[k][0], pts[k][2]) + 0.4, 22]),
       [line.L, W.y, 16],
     ],
     dryH,
     HW.grade,
   );
-  const N = pts.length - 1,
-    { slim, taper } = HW,
-    rail = new Uint8Array(pts.length);
+  const rail = new Uint8Array(pts.length);
   for (let i = slim + taper; i <= N - slim - taper; i++) {
     if (pts[i][1] - dryH(pts[i][0], pts[i][2]) > 1.8)
       for (let k = Math.max(slim + taper, i - 8); k <= Math.min(N - slim - taper, i + 8); k++) rail[k] = 1;
   }
   pts.forEach((p, i) => {
-    const end = Math.min(i, N - i);
+    const end = Math.min(i, N - i),
+      cut = exitIdx.some(k => Math.abs(i - k) <= SHW.gap);
     p[6] = lerp(HW.slimHw, HW.hw, smooth(slim, slim + taper, end));
-    p[7] = (end >= slim + taper ? HW_MEDIAN : 0) | (rail[i] ? HW_RAIL : 0);
+    p[7] = (end >= slim + taper && !cut ? HW_MEDIAN : 0) | (rail[i] && !cut ? HW_RAIL : 0);
   });
-  ROADS.hwySouth = { pts, W, L: line.L };
+  ROADS.hwySouth = { pts, W, L: line.L, exitIdx };
   boundsGrow(pts.map(p => [p[0], p[2]]));
 }
 // closest point of a road: index, position, heading, distance along it
@@ -250,25 +273,40 @@ function hwyBuild(c) {
   southHwyBuild(pad, piece, seam);
 }
 function southHwyBuild(pad, piece, seam) {
-  const { pts: sPts, W } = ROADS.hwySouth,
+  const { pts: sPts, W, exitIdx } = ROADS.hwySouth,
     { pts: ePts, itS, main } = ROADS.hwy,
     { slim, taper } = HW,
+    { gap } = SHW,
+    [e0, e1] = exitIdx,
     sN = sPts.length - 1,
     reach = HW.slimHw + TEE_R;
   const sEast = piece(sPts, 0, slim, false, SHW.name),
-    sMain = piece(sPts, slim + taper, sN - slim - taper, true, SHW.name),
+    sMain = [
+      piece(sPts, slim + taper, e0 - gap, true, SHW.name),
+      piece(sPts, e0 + gap, e1 - gap, true, SHW.name),
+      piece(sPts, e1 + gap, sN - slim - taper, true, SHW.name),
+    ],
     sWest = piece(sPts, sN - slim, sN, false, SHW.name);
   // T-junction on East Highway
   const E = ePts[itS],
     jS = junctionAdd(E[0], E[2], E[1], 'tee', HW.hw);
-  pad(ePts, itS - SHW.gap, itS + SHW.gap);
+  pad(ePts, itS - gap, itS + gap);
   roadArm(jS, main[1], 1);
   roadArm(jS, main[2], 0);
   roadArm(jS, sEast, 0);
   flareAdd(sPts[0], -1, TEE_R, RK.COUNTRY, false, HW.slimHw);
   flareLean(ROADS.hwy, itS, [sPts[0][0], sPts[0][1], sPts[0][2], -sPts[0][3], -sPts[0][4]]);
-  seam(sPts, slim, slim + taper, sEast, sMain);
-  seam(sPts, sN - slim - taper, sN - slim, sMain, sWest);
+  seam(sPts, slim, slim + taper, sEast, sMain[0]);
+  // T-junctions reserved along South Highway for the SW suburb links
+  const exitJ = exitIdx.map((k, idx) => {
+    const Q = sPts[k],
+      j = junctionAdd(Q[0], Q[2], Q[1], 'tee', HW.hw);
+    pad(sPts, k - gap, k + gap);
+    roadArm(j, sMain[idx], 1);
+    roadArm(j, sMain[idx + 1], 0);
+    return { j, k };
+  });
+  seam(sPts, sN - slim - taper, sN - slim, sMain[2], sWest);
   // T-junction on the west country road (stays in one piece)
   const wJ = junctionAdd(W.x, W.z, W.y, 'tee', ROAD_HW[RK.COUNTRY], { mid: SHW.west }),
     wReach = reach + 2;
@@ -277,13 +315,26 @@ function southHwyBuild(pad, piece, seam) {
   flareAdd(sPts[sN], 1, TEE_R, RK.COUNTRY, false, HW.slimHw);
   flareLean(ROADS.list[SHW.west], W.k, sPts[sN]);
   ROADS.hwySouth.main = sMain;
+  ROADS.hwySouth.exitJ = exitJ;
 }
 
 // ---- ground under the bridge ----
-// metres from the closer end of the bridge, negative on land
+// metres from the closer end of the nearest bridge, negative on land or far sideways
+let _nearB = BRIDGE;
 function bridgeIn(x, z) {
-  const u = (x - BRIDGE.x) * BRIDGE.tx + (z - BRIDGE.z) * BRIDGE.tz;
-  return Math.min(u, BRIDGE.L - u);
+  let best = -1e9;
+  for (const B of BRIDGES) {
+    const dx = x - B.x,
+      dz = z - B.z;
+    if (Math.abs(-dx * B.tz + dz * B.tx) > 60) continue;
+    const d = dx * B.tx + dz * B.tz,
+      u = Math.min(d, B.L - d);
+    if (u > best) {
+      best = u;
+      _nearB = B;
+    }
+  }
+  return best;
 }
 // valley under the deck, embankments spill in from both ends. w = pull of a road on land
 function underDeck(h, x, z, ry, e, w) {
@@ -337,10 +388,11 @@ function collideWalls() {
 // no way up the embankment under the deck
 function collideAbutment() {
   const V = VEH,
-    u = bridgeIn(V.x, V.z);
+    u = bridgeIn(V.x, V.z),
+    B = _nearB;
   if (_wq[0] > HW.hw + 1 || V.y > _wq[1] - 1.2 || u > 5) return;
-  const far = (V.x - BRIDGE.x) * BRIDGE.tx + (V.z - BRIDGE.z) * BRIDGE.tz > BRIDGE.L / 2 ? -1 : 1;
-  vehicleBounce(BRIDGE.tx * far, BRIDGE.tz * far, 5 - u, 0, 0, 1.1);
+  const far = (V.x - B.x) * B.tx + (V.z - B.z) * B.tz > B.L / 2 ? -1 : 1;
+  vehicleBounce(B.tx * far, B.tz * far, 5 - u, 0, 0, 1.1);
 }
 // did a sliding car run into a barrier between two spots
 function wallBetween(x0, z0, x1, z1, y, m) {

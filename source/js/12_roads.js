@@ -328,7 +328,14 @@ function roadLinks() {
   });
 }
 function districtAt(x, z) {
-  for (const d of ROADS.districts) if (x >= d.box[0] && z >= d.box[1] && x <= d.box[2] && z <= d.box[3]) return d;
+  for (const d of ROADS.districts) {
+    if (d.rot) {
+      const [cx, cz, ux, uz, hu, hv] = d.rot,
+        dx = x - cx,
+        dz = z - cz;
+      if (Math.abs(dx * ux + dz * uz) <= hu && Math.abs(-dx * uz + dz * ux) <= hv) return d;
+    } else if (x >= d.box[0] && z >= d.box[1] && x <= d.box[2] && z <= d.box[3]) return d;
+  }
   return null;
 }
 

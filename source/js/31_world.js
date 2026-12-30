@@ -71,7 +71,7 @@ function roadBoxDist(cx, cz, h) {
 }
 // suburb lots and streets inside a box, sampled on the land use raster
 function builtInBox(x, z, size) {
-  const M = SUBM; if (x > M.x0 + M.w * M.cell || z > M.z0 + M.h * M.cell || x + size < M.x0 || z + size < M.z0) return false;
+  if (!SUB_MASKS.some(M => !(x > M.x0 + M.w * M.cell || z > M.z0 + M.h * M.cell || x + size < M.x0 || z + size < M.z0))) return false;
   for (let j = -4; j <= size + 4; j += 4) for (let i = -4; i <= size + 4; i += 4) { const m = subMaskAt(x + i, z + j); if (m && m !== SM_GREEN) return true; }
   return false;
 }

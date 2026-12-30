@@ -39,9 +39,9 @@ run('var _hp = ROADS.hwy.pts, _sp = ROADS.hwySouth.pts; function hwAt(i, d, P = 
 {
   const q = run(`(() => {
     let dry = 0, wetRoad = 0, clear = 1e9, water = 0, high = 0, wetTree = 0, step = 0;
-    for (let x = 1240; x < 2050; x += 5) for (let z = -260; z < 260; z += 5) { const e = riverEdge(x, z), h = hfAt(x, z); if (e < -3) { water++; if (h > RIVER.y - 0.3) dry++; if (forestAt(x, z) > 0) wetTree++; } if (e > 6 && h < RIVER.y) high++; }
+    for (let x = 1000; x < 2050; x += 5) for (let z = -260; z < 720; z += 5) { const e = riverEdge(x, z), h = hfAt(x, z); if (e < -3) { water++; if (h > RIVER.y - 0.3) dry++; if (forestAt(x, z) > 0) wetTree++; } if (e > 6 && h < RIVER.y) high++; }
     for (const r of ROADS.list.concat(ROADS.pads)) for (const p of r.pts) if (!(p[7] & HW_DECK) && riverEdge(p[0], p[2]) < 25) wetRoad++;
-    for (let i = ROADS.hwy.i0 + 2; i <= ROADS.hwy.i1 - 2; i++) for (let d = -14; d <= 14; d += 2) { const p = hwAt(i, d); clear = Math.min(clear, p[1] - hfAt(p[0], p[2])); }
+    for (const [a, z] of [[ROADS.hwy.i0, ROADS.hwy.i1], [ROADS.hwy.j0, ROADS.hwy.j1]]) for (let i = a + 2; i <= z - 2; i++) for (let d = -14; d <= 14; d += 2) { const p = hwAt(i, d); clear = Math.min(clear, p[1] - hfAt(p[0], p[2])); }
     const mid = hwAt((ROADS.hwy.i0 + ROADS.hwy.i1) >> 1, 0);
     // ground beside the deck must not break off
     for (let i = ROADS.hwy.i0; i <= ROADS.hwy.i1; i++) for (const k of [-1, 1]) for (let d = 15; d < 50; d++) { const a = hwAt(i, d * k), b = hwAt(i, (d + 1) * k); step = Math.max(step, Math.abs(hfAt(a[0], a[2]) - hfAt(b[0], b[2]))); }
@@ -96,14 +96,15 @@ run('var _hp = ROADS.hwy.pts, _sp = ROADS.hwySouth.pts; function hwAt(i, d, P = 
   const q = run(`(() => {
     const T = TRAFFIC, V = VEH, out = {}; T.on = true; T.mode = 1;
     for (const [name, i, P] of [['plain', 470, _hp], ['bridge', 640, _hp], ['taper', 60, _hp], ['link', ROADS.hwy.it, _hp], ['south', 900, _sp], ['westJct', _sp.length - 10, _sp]]) {
-      carsClear(); const p = hwAt(i, 60, P); V.x = p[0]; V.z = p[2]; V.y = p[1] - 30; R.cam.pos = [V.x, 12, V.z]; R.cam.fwd = [0, -1, 0]; let n = 0, v = 0, live = 0, off = 0, stuck = 0, wrong = 0;
+      carsClear(); const p = hwAt(i, 60, P); V.x = p[0]; V.z = p[2]; V.y = p[1] - 30; R.cam.pos = [V.x, 12, V.z]; R.cam.fwd = [0, -1, 0]; let n = 0, v = 0, fn = 0, fv = 0, sn = 0, sv = 0, live = 0, off = 0, stuck = 0, wrong = 0;
       for (let k = 0; k < 60 * 240; k++) { RT[0] += 1 / 60; trafficStep(); if (k % 20) continue; live++; for (const c of T.cars) { if (!c.live || c.hit) continue; const P = T.paths[c.path]; if (P.kind !== RK.HIGHWAY) continue; n++; v += c.v; stuck = Math.max(stuck, c.stuck);
-        if (!roadSampleQ(c.x, c.z, _wq) || _wq[0] > _wq[2]) off++; else if (_wq[4] & HW_MEDIAN) { const o = _wq[5], d = wallSide(c.x, c.z), g = Math.cos(c.yaw) * ROADS.segs[o + 7] + Math.sin(c.yaw) * ROADS.segs[o + 8]; if (d * g < 1.5 || Math.abs(c.y - _wq[1]) > 0.4) wrong++; } } }
-      out[name] = { cars: +(n / live).toFixed(1), kmh: Math.round(v / n * 3.6), off, wrong, stuck: Math.round(stuck) };
+        if (!roadSampleQ(c.x, c.z, _wq) || _wq[0] > _wq[2]) off++; else if (_wq[4] & HW_MEDIAN) { const o = _wq[5], d = wallSide(c.x, c.z), g = Math.cos(c.yaw) * ROADS.segs[o + 7] + Math.sin(c.yaw) * ROADS.segs[o + 8]; if (d * g < 1.5 || Math.abs(c.y - _wq[1]) > 0.4) wrong++; if (P.lane && c.s > 120 && P.len - c.s > 200) { if (P.idx === 0) { fn++; fv += c.v; } else if (P.idx === 1) { sn++; sv += c.v; } } } } }
+      out[name] = { cars: +(n / live).toFixed(1), kmh: Math.round(v / n * 3.6), fastKmh: fn ? Math.round(fv / fn * 3.6) : 0, slowKmh: sn ? Math.round(sv / sn * 3.6) : 0, off, wrong, stuck: Math.round(stuck) };
     }
     return out;
   })()`);
   check('highway traffic flows on the right side', Object.values(q).every(o => o.cars > 3 && o.kmh > 45 && !o.off && !o.wrong && o.stuck < 40), JSON.stringify(q));
+  check('highway left lane 100+ km/h and right lane < 100 km/h on east and south highways', ['plain', 'bridge', 'south'].every(k => q[k].fastKmh >= 100 && q[k].slowKmh > 0 && q[k].slowKmh < 100), JSON.stringify({ plain: q.plain, bridge: q.bridge, south: q.south }));
 }
 // ---- races ----
 {

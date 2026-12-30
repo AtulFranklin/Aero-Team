@@ -124,9 +124,9 @@ function cityAtlasBuild() {
   });
   streetNames().forEach((t, i) => {
     const x = (i % 6) * 340,
-      y = 2990 + Math.floor(i / 6) * 56;
-    panel('st:' + t, x, y, 340, 56, '#12502f', '#f2f2ee', 3);
-    text(t, x + 16, y, 308, 56, 'sans', 34, '#f7f7f2');
+      y = 2990 + Math.floor(i / 6) * 48;
+    panel('st:' + t, x, y, 340, 48, '#12502f', '#f2f2ee', 3);
+    text(t, x + 16, y, 308, 48, 'sans', 32, '#f7f7f2');
   });
   roadSigns(g, panel, text);
   billboards(g, panel, text);
@@ -243,12 +243,12 @@ function roadSigns(g, panel, text) {
   big('gTrack', 1, 'AERO CIRCUIT', 'TRACK ACCESS  ↑');
   big('gForest', 2, 'SCENIC ROUTE', 'FOREST LOOP  ↑');
   big('gWelcome', 3, 'PORT AERO', 'PLEASE DRIVE SLOWLY');
-  const HY = 3640; // highway row below the street names
+  const HY = 3720; // highway row below the street names
   big('hwBridge', 0, 'EAST HIGHWAY', 'RIVER BRIDGE  ↑', HY);
   big('hwExitR', 1, 'DOWNTOWN', 'CITY LINK  →', HY);
   big('hwExitL', 2, 'DOWNTOWN', '←  CITY LINK', HY);
   big('hwMaple', 3, 'MAPLE RIDGE', 'FERNHILL  ↑', HY);
-  const HY2 = 3820; // south highway row
+  const HY2 = 3900; // south highway row
   big('hwSouth', 0, 'SOUTH HIGHWAY', 'WEST LOOP  ↑', HY2);
   big('hwSouthL', 1, 'SOUTH HIGHWAY', '←  WEST LOOP', HY2);
   big('hwSouthR', 2, 'SOUTH HIGHWAY', 'EAST HWY  →', HY2);

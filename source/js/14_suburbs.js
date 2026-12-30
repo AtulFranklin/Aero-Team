@@ -14,6 +14,23 @@ const SUBURBS = [
   ['Fernhill', -760, -1930, 100, -1070],
   ['Maple Ridge', 60, -2110, 1800, -1500],
 ];
+// rotated hillside suburb outside South Highway's southwest bend
+const SW_SUB = (() => {
+  const cx = -1520,
+    cz = 1175,
+    hu = 300,
+    hv = 290,
+    a = (-26.5 * PI) / 180,
+    ux = Math.cos(a),
+    uz = Math.sin(a),
+    vx = -uz,
+    vz = ux;
+  const pt = (u, v, r) => (r === undefined ? [cx + u * ux + v * vx, cz + u * uz + v * vz] : [cx + u * ux + v * vx, cz + u * uz + v * vz, r]),
+    poly = [pt(hu, -hv), pt(-hu, -hv), pt(-hu, hv), pt(hu, hv)],
+    box = [Math.min(...poly.map(p => p[0])), Math.min(...poly.map(p => p[1])), Math.max(...poly.map(p => p[0])), Math.max(...poly.map(p => p[1]))];
+  return { name: 'Briarwood', cx, cz, hu, hv, ux, uz, vx, vz, pt, poly, box };
+})();
+const swPt = SW_SUB.pt;
 // [name, start, end, [x, z, bend radius]...]. ends: city = rim of the city, on = meets another street, cul = turning circle
 const SUB_STREETS = [
   [
@@ -66,8 +83,18 @@ const SUB_STREETS = [
   ['ROBIN CT', 'on', 'cul', [790, -1760], [790, -1830, 50], [750, -1880]],
   ['HERON CT', 'on', 'cul', [120, -1912], [15, -1912, 45], [-35, -1955]],
   ['PLOVER CT', 'on', 'cul', [1540, -2000], [1540, -1900]],
+  // Briarwood
+  ['BRIARWOOD RD', 'on', 'on', swPt(-185, -55), swPt(-185, -230, 95), swPt(220, -230, 90), swPt(220, 230, 90), swPt(-185, 230, 95), swPt(-185, 125)],
+  ['SUNCREST DR', 'on', 'on', swPt(220, -55), swPt(-260, -55, 45), swPt(-260, 125, 45), swPt(220, 125)],
+  ['RIDGEWAY AVE', 'on', 'on', swPt(25, -230), swPt(25, -55)],
+  ['RIDGEWAY AVE', 'on', 'on', swPt(25, -55), swPt(25, 125)],
+  ['RIDGEWAY AVE', 'on', 'on', swPt(25, 125), swPt(25, 230)],
+  ['CEDAR CRESCENT', 'on', 'on', swPt(-80, -230), swPt(-80, -140, 50), swPt(25, -140)],
+  ['WILLOWBRAE LN', 'on', 'on', swPt(25, 35), swPt(220, 35)],
+  ['MOSSWOOD CT', 'on', 'cul', swPt(125, -230), swPt(125, -135)],
+  ['THISTLE CT', 'on', 'cul', swPt(-85, 125), swPt(-85, 30)],
 ];
-const SUB_LINED = ['FERN HILL RD', 'NORTH LOOP', 'MAPLE RIDGE RD', 'GRAND AVE N', 'EASTGATE AVE N', 'TANNER ST N']; // through streets keep a centre line
+const SUB_LINED = ['FERN HILL RD', 'NORTH LOOP', 'MAPLE RIDGE RD', 'GRAND AVE N', 'EASTGATE AVE N', 'TANNER ST N', 'BRIARWOOD RD', 'SUNCREST DR', 'RIDGEWAY AVE']; // through streets keep a centre line
 // quiet forest road from the suburb down to the west road
 const SUB_LINK = {
   from: [-505, -1200],
@@ -79,6 +106,10 @@ const SUB_LINK = {
   road: 3,
   to: [-612, -776],
 };
+const SW_LINKS = [
+  { from: swPt(220, 75), ctrl: [swPt(295, 76), [-1185, 1118]], exit: 0 },
+  { from: swPt(220, -105), ctrl: [[-1290, 946]], exit: 1 },
+];
 
 // ---- hills ----
 const SUB_BELT = 160; // natural ground takes over this far outside
@@ -92,22 +123,41 @@ function suburbH(x, z) {
     wave = 4.4 + 3.4 * Math.sin(x * 0.0061 + 0.8) * Math.cos(z * 0.0052 - 0.4) + 1.3 * Math.sin(x * 0.0113 - z * 0.0067);
   return base + smooth(10, 330, cd) * wave - (0.045 * west * west) / (west + 170);
 }
+function southSubH(x, z) {
+  const { cx, cz, ux, uz, vx, vz } = SW_SUB,
+    dx = x - cx,
+    dz = z - cz,
+    u = dx * ux + dz * uz,
+    v = dx * vx + dz * vz;
+  return -9.0 - 0.032 * u + 0.018 * v + 1.2 * Math.sin(u * 0.009 + 0.5) * Math.cos(v * 0.008 - 0.3);
+}
+const areaH = (x, z) => (z > 200 ? southSubH(x, z) : suburbH(x, z));
+function rotDist(x, z) {
+  const { cx, cz, hu, hv, ux, uz, vx, vz } = SW_SUB,
+    dx = x - cx,
+    dz = z - cz;
+  return Math.hypot(Math.max(0, Math.abs(dx * ux + dz * uz) - hu), Math.max(0, Math.abs(dx * vx + dz * vz) - hv));
+}
 // distance outside the city and the suburbs, 0 inside
-const builtDist = (x, z) => SUBURBS.reduce((m, [, ...b]) => Math.min(m, boxDist(x, z, ...b)), cityDist(x, z));
+const builtDist = (x, z) => Math.min(rotDist(x, z), SUBURBS.reduce((m, [, ...b]) => Math.min(m, boxDist(x, z, ...b)), cityDist(x, z)));
 // natural ground eased into the built-up land, the big hills start further out
 const landH = (x, z) => riverCut(landRaw(x, z), x, z);
 function landRaw(x, z) {
   const cd = cityDist(x, z);
   let far = cd,
-    w = smooth(5, lerp(110, 420, smooth(970, 1230, x)), cd); // the hill south-east of the city needs a longer slope
+    wn = smooth(5, lerp(110, 420, smooth(970, 1230, x)), cd); // the hill south-east of the city needs a longer slope
   for (const [, ...b] of SUBURBS) {
     const d = boxDist(x, z, ...b);
     far = Math.min(far, d);
-    w *= smooth(5, SUB_BELT, d);
+    wn *= smooth(5, SUB_BELT, d);
   }
-  if (w === 0) return suburbH(x, z);
+  const ds = rotDist(x, z),
+    ws = smooth(5, 240, ds);
+  far = Math.min(far, ds);
+  if (wn === 0) return suburbH(x, z);
+  if (ws === 0) return southSubH(x, z);
   const n = naturalH(x, z, smooth(0, 900, far));
-  return w === 1 ? n : lerp(suburbH(x, z), n, w);
+  return ws < 1 ? lerp(southSubH(x, z), n, ws) : wn < 1 ? lerp(suburbH(x, z), n, wn) : n;
 }
 
 // ---- street geometry ----
@@ -185,17 +235,20 @@ function suburbRoadsBuild() {
   for (const st of streets) st.path = subPath(st.V);
   for (const st of streets) for (const e of [0, 1]) if (st.ends[e] === 'on') st.meets[e] = subCut(subFoot(streets, st, ...subEnd(st, e)));
   const link = subCut(subFoot(streets, null, SUB_LINK.ctrl[0], SUB_LINK.from)),
-    hwy = subCut(subFoot(streets, null, [HW.from[0] + 60, HW.from[1]], HW.from));
+    hwy = subCut(subFoot(streets, null, [HW.from[0] + 60, HW.from[1]], HW.from)),
+    swCuts = SW_LINKS.map(L => subCut(subFoot(streets, null, L.ctrl[0], L.from)));
   hwy.gap = HW.slimHw + SUB.flare;
   for (const st of streets)
     for (const c of st.cuts)
-      c.j = junctionAdd(c.x, c.z, suburbH(c.x, c.z) - SUB.rise, c.n > 1 ? 'cross' : 'tee', ROAD_HW[RK.SUBURB], { suburb: true });
+      c.j = junctionAdd(c.x, c.z, areaH(c.x, c.z) - SUB.rise, c.n > 1 ? 'cross' : 'tee', ROAD_HW[RK.SUBURB], { suburb: true });
   for (const st of streets) subStreet(st);
   suburbLink(link);
   hwyBuild(hwy.j);
+  SW_LINKS.forEach((L, i) => swLinkBuild(swCuts[i], L));
   suburbLots();
   ROADS.districts.push(
     ...SUBURBS.map(([name, ...box]) => ({ name, kind: 'suburb', box })),
+    { name: SW_SUB.name, kind: 'suburb', box: SW_SUB.box, rot: [SW_SUB.cx, SW_SUB.cz, SW_SUB.ux, SW_SUB.uz, SW_SUB.hu, SW_SUB.hv], poly: SW_SUB.poly },
     { name: 'Forest Loop', kind: 'country', box: [-950, -1070, 140, -20] },
     { name: 'Lakeside', kind: 'country', box: [-950, -300, 1300, 1300] },
     { name: 'East Highway', kind: 'country', box: [1740, -1900, 2300, -330] },
@@ -259,7 +312,7 @@ function subBulb(st, s) {
   return {
     s,
     trim: Math.sqrt(SUB.bulb * SUB.bulb - hw * hw),
-    j: junctionAdd(p[0], p[1], suburbH(p[0], p[1]) - SUB.rise, 'end', SUB.bulb, { suburb: true }),
+    j: junctionAdd(p[0], p[1], areaH(p[0], p[1]) - SUB.rise, 'end', SUB.bulb, { suburb: true }),
   };
 }
 function subPts(st, s0, s1) {
@@ -277,7 +330,7 @@ function subHeights(r, y0, y1) {
   const flat = Math.min(4, r.L * 0.15),
     far = Math.min(75, r.L);
   for (const p of r.pts) {
-    const y = lerp(y0, suburbH(p[0], p[2]) - SUB.rise, smooth(flat, far, p[5]));
+    const y = lerp(y0, areaH(p[0], p[2]) - SUB.rise, smooth(flat, far, p[5]));
     p[1] = lerp(y1, y, smooth(flat, far, r.L - p[5]));
   }
 }
@@ -319,6 +372,37 @@ function suburbLink(c) {
   flareAdd(end, 1, TEE_R, RK.COUNTRY, false);
   flareLean(west, k, end);
 }
+function swLinkBuild(c, L) {
+  const { pts: sPts, exitJ } = ROADS.hwySouth,
+    { j, k } = exitJ[L.exit],
+    T = sPts[k],
+    hw = ROAD_HW[RK.COUNTRY],
+    g = ROAD_HW[RK.SUBURB] + SUB.flare,
+    reach = HW.hw + TEE_R,
+    a = subAt(c.st.path, c.s),
+    side = Math.sign((L.ctrl[0][0] - c.x) * -a[3] + (L.ctrl[0][1] - c.z) * a[2]);
+  const path = roadPath([
+    ...[g, g + 18, g + 36].map(d => [c.x - a[3] * side * d, c.z + a[2] * side * d]),
+    ...L.ctrl,
+    ...[42, 24, 12, 0].map(d => [T[0] + T[4] * (reach + d), T[2] - T[3] * (reach + d)]),
+  ]);
+  const ri = roadAdd(RK.COUNTRY, roadPts(path)),
+    r = ROADS.list[ri],
+    end = r.pts[r.pts.length - 1];
+  roadDrape(
+    r,
+    [
+      [0, ROADS.junctions[c.j].y, TEE_FLAT],
+      [r.L, T[1], TEE_FLAT],
+    ],
+    landH,
+  );
+  roadArm(c.j, ri, 0);
+  roadArm(j, ri, 1);
+  flareAdd(r.pts[0], -1, SUB.flare, RK.SUBURB, false, hw);
+  flareAdd(end, 1, TEE_R, RK.COUNTRY, false);
+  flareLean(ROADS.hwySouth, k, end);
+}
 
 // ---- ground around the streets ----
 // ground follows the street first, then eases into the hills
@@ -335,35 +419,39 @@ const SM_ROAD = 1,
   SM_GREEN = 3,
   SM_PAVED = 4;
 const SUBM = { x0: -830, z0: -2180, cell: 2, w: 1350, h: 600, d: null };
+const SUB_MASKS = [SUBM, { x0: -2000, z0: 700, cell: 2, w: 500, h: 500, d: null }];
 function subMaskAt(x, z) {
-  const M = SUBM,
+  const M = z > 650 ? SUB_MASKS[1] : SUBM,
     i = Math.floor((x - M.x0) / M.cell),
     j = Math.floor((z - M.z0) / M.cell);
   return i < 0 || j < 0 || i >= M.w || j >= M.h ? 0 : M.d[j * M.w + i];
 }
 const subMaskNear = (x, z) => subMaskAt(x, z) || subMaskAt(x + 3, z) || subMaskAt(x - 3, z) || subMaskAt(x, z + 3) || subMaskAt(x, z - 3);
-// runs fn(cell) over a convex polygon, stops when it returns true
+// runs fn(mask, cell) over a convex polygon, stops when it returns true
 function subCells(P, fn) {
-  const M = SUBM,
-    c = M.cell,
-    xs = P.map(p => p[0]),
+  const xs = P.map(p => p[0]),
     zs = P.map(p => p[1]),
+    x0 = Math.min(...xs),
+    x1 = Math.max(...xs),
+    z0 = Math.min(...zs),
+    z1 = Math.max(...zs),
     turn = Math.sign((P[1][0] - P[0][0]) * (P[2][1] - P[1][1]) - (P[1][1] - P[0][1]) * (P[2][0] - P[1][0]));
-  for (let j = Math.floor((Math.min(...zs) - M.z0) / c); j <= (Math.max(...zs) - M.z0) / c; j++)
-    for (let i = Math.floor((Math.min(...xs) - M.x0) / c); i <= (Math.max(...xs) - M.x0) / c; i++) {
-      const x = M.x0 + (i + 0.5) * c,
-        z = M.z0 + (j + 0.5) * c;
-      if (i < 0 || j < 0 || i >= M.w || j >= M.h) continue;
-      if (
-        P.every((a, k) => ((P[(k + 1) % P.length][0] - a[0]) * (z - a[1]) - (P[(k + 1) % P.length][1] - a[1]) * (x - a[0])) * turn >= 0) &&
-        fn(j * M.w + i)
-      )
-        return true;
-    }
+  for (const M of SUB_MASKS) {
+    const c = M.cell;
+    if (x1 < M.x0 || z1 < M.z0 || x0 > M.x0 + M.w * c || z0 > M.z0 + M.h * c) continue;
+    for (let j = Math.floor((z0 - M.z0) / c); j <= (z1 - M.z0) / c; j++)
+      for (let i = Math.floor((x0 - M.x0) / c); i <= (x1 - M.x0) / c; i++) {
+        if (i < 0 || j < 0 || i >= M.w || j >= M.h) continue;
+        const x = M.x0 + (i + 0.5) * c,
+          z = M.z0 + (j + 0.5) * c;
+        if (P.every((a, k) => ((P[(k + 1) % P.length][0] - a[0]) * (z - a[1]) - (P[(k + 1) % P.length][1] - a[1]) * (x - a[0])) * turn >= 0) && fn(M, j * M.w + i))
+          return true;
+      }
+  }
   return false;
 }
-const subFill = (P, v) => subCells(P, k => ((SUBM.d[k] = v), false));
-const subFree = P => !subCells(P, k => SUBM.d[k] !== 0);
+const subFill = (P, v) => subCells(P, (M, k) => ((M.d[k] = v), false));
+const subFree = P => !subCells(P, (M, k) => M.d[k] !== 0);
 
 // house plans: body w x d, garage w x d (0 = none), storeys, setback, lot width it needs
 const PLANS = {
@@ -378,6 +466,7 @@ const PLANS = {
 const SUB_MIX = {
   Fernhill: { width: [25, 9], plans: ['colonial', 'colonial', 'craftsman', 'twostorey', 'twostorey', 'cottage', 'ranch'] },
   'Maple Ridge': { width: [23, 10], plans: ['ranch', 'ranch', 'twostorey', 'twostorey', 'modern', 'craftsman', 'colonial', 'cottage'] },
+  Briarwood: { width: [22, 10], plans: ['craftsman', 'ranch', 'twostorey', 'modern', 'colonial', 'cottage'] },
 };
 // school, shops and greens claim their ground first: [kind, x0, z0, x1, z1]
 const SUB_SITES = [
@@ -395,7 +484,7 @@ function suburbLots() {
         Array.from({ length: 12 }, (_, k) => [x + Math.cos((k * TAU) / 12) * rad, z + Math.sin((k * TAU) / 12) * rad]),
         SM_ROAD,
       );
-  M.d = new Uint8Array(M.w * M.h);
+  for (const M of SUB_MASKS) M.d = new Uint8Array(M.w * M.h);
   const streets = ROADS.list.filter(r => r.kind === RK.SUBURB);
   for (const r of [...ROADS.list.filter(r => r.kind === RK.COUNTRY || r.kind === RK.HIGHWAY), ...ROADS.pads.slice(1), ...streets]) for (const p of r.pts) disc(p[0], p[2], r.hw + SUB.walk - 0.4);
   const ends = ROADS.junctions.filter(J => J.kind === 'end');
@@ -447,7 +536,7 @@ function endLot(J, turn, rnd) {
     depth = [34, 30, 26].find(d => subFree([at(e + 1, -1), at(e + 1, 1), at(e + d, 1), at(e + d, -1)]));
   if (!depth) return;
   const quad = [at(e, -1), at(e, 1), at(e + depth, 1), at(e + depth, -1)];
-  lotAdd({ quad, x: J.x + Math.cos(a) * e, z: J.z + Math.sin(a) * e, nx: -Math.cos(a), nz: -Math.sin(a), depth, mix: SUB_MIX['Maple Ridge'] }, rnd);
+  lotAdd({ quad, x: J.x + Math.cos(a) * e, z: J.z + Math.sin(a) * e, nx: -Math.cos(a), nz: -Math.sin(a), depth, mix: SUB_MIX[districtAt(J.x, J.z)?.name] || SUB_MIX['Maple Ridge'] }, rnd);
 }
 // picks a house that fits, x right along the street, z towards it
 function lotAdd(l, rnd) {

@@ -4373,7 +4373,14 @@ if(cuts[i].dir>0&&cuts[i+1].dir<0)ROADS.links.push({ri,s0:cuts[i].s,s1:cuts[i+1]
 });
 }
 function districtAt(x,z){
-for(const d of ROADS.districts)if(x>=d.box[0]&&z>=d.box[1]&&x<=d.box[2]&&z<=d.box[3])return d;
+for(const d of ROADS.districts){
+if(d.rot){
+const[cx,cz,ux,uz,hu,hv]=d.rot,
+dx=x-cx,
+dz=z-cz;
+if(Math.abs(dx*ux+dz*uz)<=hu&&Math.abs(-dx*uz+dz*ux)<=hv)return d;
+}else if(x>=d.box[0]&&z>=d.box[1]&&x<=d.box[2]&&z<=d.box[3])return d;
+}
 return null;
 }
 function roadIndexBuild(x0,z0,x1,z1){
@@ -5078,6 +5085,22 @@ const SUBURBS=[
 ['Fernhill',-760,-1930,100,-1070],
 ['Maple Ridge',60,-2110,1800,-1500],
 ];
+const SW_SUB=(()=>{
+const cx=-1520,
+cz=1175,
+hu=300,
+hv=290,
+a=(-26.5*PI)/180,
+ux=Math.cos(a),
+uz=Math.sin(a),
+vx=-uz,
+vz=ux;
+const pt=(u,v,r)=>(r===undefined?[cx+u*ux+v*vx,cz+u*uz+v*vz]:[cx+u*ux+v*vx,cz+u*uz+v*vz,r]),
+poly=[pt(hu,-hv),pt(-hu,-hv),pt(-hu,hv),pt(hu,hv)],
+box=[Math.min(...poly.map(p=>p[0])),Math.min(...poly.map(p=>p[1])),Math.max(...poly.map(p=>p[0])),Math.max(...poly.map(p=>p[1]))];
+return{name:'Briarwood',cx,cz,hu,hv,ux,uz,vx,vz,pt,poly,box};
+})();
+const swPt=SW_SUB.pt;
 const SUB_STREETS=[
 [
 'FERN HILL RD',
@@ -5127,8 +5150,17 @@ const SUB_STREETS=[
 ['ROBIN CT','on','cul',[790,-1760],[790,-1830,50],[750,-1880]],
 ['HERON CT','on','cul',[120,-1912],[15,-1912,45],[-35,-1955]],
 ['PLOVER CT','on','cul',[1540,-2000],[1540,-1900]],
+['BRIARWOOD RD','on','on',swPt(-185,-55),swPt(-185,-230,95),swPt(220,-230,90),swPt(220,230,90),swPt(-185,230,95),swPt(-185,125)],
+['SUNCREST DR','on','on',swPt(220,-55),swPt(-260,-55,45),swPt(-260,125,45),swPt(220,125)],
+['RIDGEWAY AVE','on','on',swPt(25,-230),swPt(25,-55)],
+['RIDGEWAY AVE','on','on',swPt(25,-55),swPt(25,125)],
+['RIDGEWAY AVE','on','on',swPt(25,125),swPt(25,230)],
+['CEDAR CRESCENT','on','on',swPt(-80,-230),swPt(-80,-140,50),swPt(25,-140)],
+['WILLOWBRAE LN','on','on',swPt(25,35),swPt(220,35)],
+['MOSSWOOD CT','on','cul',swPt(125,-230),swPt(125,-135)],
+['THISTLE CT','on','cul',swPt(-85,125),swPt(-85,30)],
 ];
-const SUB_LINED=['FERN HILL RD','NORTH LOOP','MAPLE RIDGE RD','GRAND AVE N','EASTGATE AVE N','TANNER ST N'];
+const SUB_LINED=['FERN HILL RD','NORTH LOOP','MAPLE RIDGE RD','GRAND AVE N','EASTGATE AVE N','TANNER ST N','BRIARWOOD RD','SUNCREST DR','RIDGEWAY AVE'];
 const SUB_LINK={
 from:[-505,-1200],
 ctrl:[
@@ -5139,6 +5171,10 @@ ctrl:[
 road:3,
 to:[-612,-776],
 };
+const SW_LINKS=[
+{from:swPt(220,75),ctrl:[swPt(295,76),[-1185,1118]],exit:0},
+{from:swPt(220,-105),ctrl:[[-1290,946]],exit:1},
+];
 const SUB_BELT=160;
 const boxDist=(x,z,x0,z0,x1,z1)=>Math.hypot(Math.max(x0-x,0,x-x1),Math.max(z0-z,0,z-z1));
 function suburbH(x,z){
@@ -5149,20 +5185,39 @@ const west=Math.max(0,100-x),
 wave=4.4+3.4*Math.sin(x*0.0061+0.8)*Math.cos(z*0.0052-0.4)+1.3*Math.sin(x*0.0113-z*0.0067);
 return base+smooth(10,330,cd)*wave-(0.045*west*west)/(west+170);
 }
-const builtDist=(x,z)=>SUBURBS.reduce((m,[,...b])=>Math.min(m,boxDist(x,z,...b)),cityDist(x,z));
+function southSubH(x,z){
+const{cx,cz,ux,uz,vx,vz}=SW_SUB,
+dx=x-cx,
+dz=z-cz,
+u=dx*ux+dz*uz,
+v=dx*vx+dz*vz;
+return-9.0-0.032*u+0.018*v+1.2*Math.sin(u*0.009+0.5)*Math.cos(v*0.008-0.3);
+}
+const areaH=(x,z)=>(z>200?southSubH(x,z):suburbH(x,z));
+function rotDist(x,z){
+const{cx,cz,hu,hv,ux,uz,vx,vz}=SW_SUB,
+dx=x-cx,
+dz=z-cz;
+return Math.hypot(Math.max(0,Math.abs(dx*ux+dz*uz)-hu),Math.max(0,Math.abs(dx*vx+dz*vz)-hv));
+}
+const builtDist=(x,z)=>Math.min(rotDist(x,z),SUBURBS.reduce((m,[,...b])=>Math.min(m,boxDist(x,z,...b)),cityDist(x,z)));
 const landH=(x,z)=>riverCut(landRaw(x,z),x,z);
 function landRaw(x,z){
 const cd=cityDist(x,z);
 let far=cd,
-w=smooth(5,lerp(110,420,smooth(970,1230,x)),cd);
+wn=smooth(5,lerp(110,420,smooth(970,1230,x)),cd);
 for(const[,...b]of SUBURBS){
 const d=boxDist(x,z,...b);
 far=Math.min(far,d);
-w*=smooth(5,SUB_BELT,d);
+wn*=smooth(5,SUB_BELT,d);
 }
-if(w===0)return suburbH(x,z);
+const ds=rotDist(x,z),
+ws=smooth(5,240,ds);
+far=Math.min(far,ds);
+if(wn===0)return suburbH(x,z);
+if(ws===0)return southSubH(x,z);
 const n=naturalH(x,z,smooth(0,900,far));
-return w===1?n:lerp(suburbH(x,z),n,w);
+return ws<1?lerp(southSubH(x,z),n,ws):wn<1?lerp(suburbH(x,z),n,wn):n;
 }
 function subPath(V){
 const out=[];
@@ -5232,17 +5287,20 @@ for(const st of streets)for(const e of[0,1])subSnap(streets,st,e);
 for(const st of streets)st.path=subPath(st.V);
 for(const st of streets)for(const e of[0,1])if(st.ends[e]==='on')st.meets[e]=subCut(subFoot(streets,st,...subEnd(st,e)));
 const link=subCut(subFoot(streets,null,SUB_LINK.ctrl[0],SUB_LINK.from)),
-hwy=subCut(subFoot(streets,null,[HW.from[0]+60,HW.from[1]],HW.from));
+hwy=subCut(subFoot(streets,null,[HW.from[0]+60,HW.from[1]],HW.from)),
+swCuts=SW_LINKS.map(L=>subCut(subFoot(streets,null,L.ctrl[0],L.from)));
 hwy.gap=HW.slimHw+SUB.flare;
 for(const st of streets)
 for(const c of st.cuts)
-c.j=junctionAdd(c.x,c.z,suburbH(c.x,c.z)-SUB.rise,c.n>1?'cross':'tee',ROAD_HW[RK.SUBURB],{suburb:true});
+c.j=junctionAdd(c.x,c.z,areaH(c.x,c.z)-SUB.rise,c.n>1?'cross':'tee',ROAD_HW[RK.SUBURB],{suburb:true});
 for(const st of streets)subStreet(st);
 suburbLink(link);
 hwyBuild(hwy.j);
+SW_LINKS.forEach((L,i)=>swLinkBuild(swCuts[i],L));
 suburbLots();
 ROADS.districts.push(
 ...SUBURBS.map(([name,...box])=>({name,kind:'suburb',box})),
+{name:SW_SUB.name,kind:'suburb',box:SW_SUB.box,rot:[SW_SUB.cx,SW_SUB.cz,SW_SUB.ux,SW_SUB.uz,SW_SUB.hu,SW_SUB.hv],poly:SW_SUB.poly},
 {name:'Forest Loop',kind:'country',box:[-950,-1070,140,-20]},
 {name:'Lakeside',kind:'country',box:[-950,-300,1300,1300]},
 {name:'East Highway',kind:'country',box:[1740,-1900,2300,-330]},
@@ -5303,7 +5361,7 @@ hw=ROAD_HW[RK.SUBURB];
 return{
 s,
 trim:Math.sqrt(SUB.bulb*SUB.bulb-hw*hw),
-j:junctionAdd(p[0],p[1],suburbH(p[0],p[1])-SUB.rise,'end',SUB.bulb,{suburb:true}),
+j:junctionAdd(p[0],p[1],areaH(p[0],p[1])-SUB.rise,'end',SUB.bulb,{suburb:true}),
 };
 }
 function subPts(st,s0,s1){
@@ -5320,7 +5378,7 @@ function subHeights(r,y0,y1){
 const flat=Math.min(4,r.L*0.15),
 far=Math.min(75,r.L);
 for(const p of r.pts){
-const y=lerp(y0,suburbH(p[0],p[2])-SUB.rise,smooth(flat,far,p[5]));
+const y=lerp(y0,areaH(p[0],p[2])-SUB.rise,smooth(flat,far,p[5]));
 p[1]=lerp(y1,y,smooth(flat,far,r.L-p[5]));
 }
 }
@@ -5361,6 +5419,37 @@ flareAdd(r.pts[0],-1,SUB.flare,RK.SUBURB,false,hw);
 flareAdd(end,1,TEE_R,RK.COUNTRY,false);
 flareLean(west,k,end);
 }
+function swLinkBuild(c,L){
+const{pts:sPts,exitJ}=ROADS.hwySouth,
+{j,k}=exitJ[L.exit],
+T=sPts[k],
+hw=ROAD_HW[RK.COUNTRY],
+g=ROAD_HW[RK.SUBURB]+SUB.flare,
+reach=HW.hw+TEE_R,
+a=subAt(c.st.path,c.s),
+side=Math.sign((L.ctrl[0][0]-c.x)*-a[3]+(L.ctrl[0][1]-c.z)*a[2]);
+const path=roadPath([
+...[g,g+18,g+36].map(d=>[c.x-a[3]*side*d,c.z+a[2]*side*d]),
+...L.ctrl,
+...[42,24,12,0].map(d=>[T[0]+T[4]*(reach+d),T[2]-T[3]*(reach+d)]),
+]);
+const ri=roadAdd(RK.COUNTRY,roadPts(path)),
+r=ROADS.list[ri],
+end=r.pts[r.pts.length-1];
+roadDrape(
+r,
+[
+[0,ROADS.junctions[c.j].y,TEE_FLAT],
+[r.L,T[1],TEE_FLAT],
+],
+landH,
+);
+roadArm(c.j,ri,0);
+roadArm(j,ri,1);
+flareAdd(r.pts[0],-1,SUB.flare,RK.SUBURB,false,hw);
+flareAdd(end,1,TEE_R,RK.COUNTRY,false);
+flareLean(ROADS.hwySouth,k,end);
+}
 function streetGround(h,ry,e){
 return lerp(h,ry+SUB.rise-0.03,1-smooth(4,SUB.ease,e))-0.4*(1-smooth(0.2,2,e));
 }
@@ -5370,34 +5459,38 @@ SM_LOT=2,
 SM_GREEN=3,
 SM_PAVED=4;
 const SUBM={x0:-830,z0:-2180,cell:2,w:1350,h:600,d:null};
+const SUB_MASKS=[SUBM,{x0:-2000,z0:700,cell:2,w:500,h:500,d:null}];
 function subMaskAt(x,z){
-const M=SUBM,
+const M=z>650?SUB_MASKS[1]:SUBM,
 i=Math.floor((x-M.x0)/M.cell),
 j=Math.floor((z-M.z0)/M.cell);
 return i<0||j<0||i>=M.w||j>=M.h?0:M.d[j*M.w+i];
 }
 const subMaskNear=(x,z)=>subMaskAt(x,z)||subMaskAt(x+3,z)||subMaskAt(x-3,z)||subMaskAt(x,z+3)||subMaskAt(x,z-3);
 function subCells(P,fn){
-const M=SUBM,
-c=M.cell,
-xs=P.map(p=>p[0]),
+const xs=P.map(p=>p[0]),
 zs=P.map(p=>p[1]),
+x0=Math.min(...xs),
+x1=Math.max(...xs),
+z0=Math.min(...zs),
+z1=Math.max(...zs),
 turn=Math.sign((P[1][0]-P[0][0])*(P[2][1]-P[1][1])-(P[1][1]-P[0][1])*(P[2][0]-P[1][0]));
-for(let j=Math.floor((Math.min(...zs)-M.z0)/c);j<=(Math.max(...zs)-M.z0)/c;j++)
-for(let i=Math.floor((Math.min(...xs)-M.x0)/c);i<=(Math.max(...xs)-M.x0)/c;i++){
+for(const M of SUB_MASKS){
+const c=M.cell;
+if(x1<M.x0||z1<M.z0||x0>M.x0+M.w*c||z0>M.z0+M.h*c)continue;
+for(let j=Math.floor((z0-M.z0)/c);j<=(z1-M.z0)/c;j++)
+for(let i=Math.floor((x0-M.x0)/c);i<=(x1-M.x0)/c;i++){
+if(i<0||j<0||i>=M.w||j>=M.h)continue;
 const x=M.x0+(i+0.5)*c,
 z=M.z0+(j+0.5)*c;
-if(i<0||j<0||i>=M.w||j>=M.h)continue;
-if(
-P.every((a,k)=>((P[(k+1)%P.length][0]-a[0])*(z-a[1])-(P[(k+1)%P.length][1]-a[1])*(x-a[0]))*turn>=0)&&
-fn(j*M.w+i)
-)
+if(P.every((a,k)=>((P[(k+1)%P.length][0]-a[0])*(z-a[1])-(P[(k+1)%P.length][1]-a[1])*(x-a[0]))*turn>=0)&&fn(M,j*M.w+i))
 return true;
+}
 }
 return false;
 }
-const subFill=(P,v)=>subCells(P,k=>((SUBM.d[k]=v),false));
-const subFree=P=>!subCells(P,k=>SUBM.d[k]!==0);
+const subFill=(P,v)=>subCells(P,(M,k)=>((M.d[k]=v),false));
+const subFree=P=>!subCells(P,(M,k)=>M.d[k]!==0);
 const PLANS={
 ranch:{w:14.5,d:10,gw:6.4,gd:7.5,floors:1,set:8.5,need:25},
 twostorey:{w:11,d:9.6,gw:6.2,gd:7,floors:2,set:8,need:21.5},
@@ -5409,6 +5502,7 @@ cottage:{w:9.2,d:9.4,gw:0,gd:0,floors:1,set:6.5,need:16},
 const SUB_MIX={
 Fernhill:{width:[25,9],plans:['colonial','colonial','craftsman','twostorey','twostorey','cottage','ranch']},
 'Maple Ridge':{width:[23,10],plans:['ranch','ranch','twostorey','twostorey','modern','craftsman','colonial','cottage']},
+Briarwood:{width:[22,10],plans:['craftsman','ranch','twostorey','modern','colonial','cottage']},
 };
 const SUB_SITES=[
 ['school',972,-1744,1172,-1560],
@@ -5425,7 +5519,7 @@ subFill(
 Array.from({length:12},(_,k)=>[x+Math.cos((k*TAU)/12)*rad,z+Math.sin((k*TAU)/12)*rad]),
 SM_ROAD,
 );
-M.d=new Uint8Array(M.w*M.h);
+for(const M of SUB_MASKS)M.d=new Uint8Array(M.w*M.h);
 const streets=ROADS.list.filter(r=>r.kind===RK.SUBURB);
 for(const r of[...ROADS.list.filter(r=>r.kind===RK.COUNTRY||r.kind===RK.HIGHWAY),...ROADS.pads.slice(1),...streets])for(const p of r.pts)disc(p[0],p[2],r.hw+SUB.walk-0.4);
 const ends=ROADS.junctions.filter(J=>J.kind==='end');
@@ -5475,7 +5569,7 @@ at=(d,side)=>[J.x+Math.cos(a)*d-Math.sin(a)*side*d*0.55,J.z+Math.sin(a)*d+Math.c
 depth=[34,30,26].find(d=>subFree([at(e+1,-1),at(e+1,1),at(e+d,1),at(e+d,-1)]));
 if(!depth)return;
 const quad=[at(e,-1),at(e,1),at(e+depth,1),at(e+depth,-1)];
-lotAdd({quad,x:J.x+Math.cos(a)*e,z:J.z+Math.sin(a)*e,nx:-Math.cos(a),nz:-Math.sin(a),depth,mix:SUB_MIX['Maple Ridge']},rnd);
+lotAdd({quad,x:J.x+Math.cos(a)*e,z:J.z+Math.sin(a)*e,nx:-Math.cos(a),nz:-Math.sin(a),depth,mix:SUB_MIX[districtAt(J.x,J.z)?.name]||SUB_MIX['Maple Ridge']},rnd);
 }
 function lotAdd(l,rnd){
 const local=l.quad.map(q=>[(q[0]-l.x)*l.nz-(q[1]-l.z)*l.nx,(q[0]-l.x)*l.nx+(q[1]-l.z)*l.nz]).sort((p,q)=>p[0]-q[0]),
@@ -5572,7 +5666,7 @@ if(byStreet&&roadSampleQ(HF.x0+i,HF.z0+j,q))w*=smooth(SUB.walk+0.6,SUB.walk+6,q[
 HF.d[k]=lerp(HF.d[k],y,w);
 }
 }
-const RIVER={y:-14,bed:5.5,x0:1120,x1:8600};
+const RIVER={y:-14,bed:5.5,x0:940,x1:8600};
 const RIVER_LINE=[
 [1335,-112,98],
 [1480,-100,80],
@@ -5605,12 +5699,84 @@ out[0]=a[1]+(b[1]-a[1])*u+m0*t*(1-t)*(1-t)-m1*t*t*(1-t);
 out[1]=((b[1]-a[1])*6*t*(1-t)+m0*(1-t)*(1-3*t)+m1*t*(3*t-2))/d;
 out[2]=a[2]+(b[2]-a[2])*u;
 }
+const ARM_KNOTS=[
+[1128,622,54],
+[1088,468,50],
+[1146,290,48],
+[1258,152,46],
+[1342,48,54],
+[1395,-58,64],
+[1480,-100,74],
+[1660,-62,62],
+[1850,-8,58],
+];
+const _catmull=(a,b,c,d,t,k)=>{
+const t2=t*t,t3=t2*t;
+return 0.5*(2*b[k]+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t2+(-a[k]+3*b[k]-3*c[k]+d[k])*t3);
+};
+const RIVER_ARM=(()=>{
+const raw=[],out=[];
+for(let s=0;s<ARM_KNOTS.length-2;s++){
+const a=ARM_KNOTS[Math.max(0,s-1)],b=ARM_KNOTS[s],c=ARM_KNOTS[s+1],d=ARM_KNOTS[Math.min(ARM_KNOTS.length-1,s+2)];
+for(let i=0;i<8;i++)raw.push([0,1,2].map(k=>_catmull(a,b,c,d,i/8,k)));
+}
+raw.push(ARM_KNOTS[7].slice());
+for(let i=0;i<raw.length;i++){
+const a=raw[Math.max(0,i-1)],b=raw[Math.min(raw.length-1,i+1)];
+const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1;
+out.push([raw[i][0],raw[i][1],dx/L,dz/L,raw[i][2]]);
+}
+return out;
+})();
+const _RV_SEG=(()=>{
+riverLineQ(1720,_rv);
+const pts=RIVER_ARM.map(p=>[p[0],p[1],p[4]]).concat([[1720,_rv[0],_rv[2]]]);
+const n=pts.length-1,x0=new Float64Array(n),z0=new Float64Array(n),dx=new Float64Array(n),dz=new Float64Array(n),il2=new Float64Array(n),w0=new Float64Array(n),dw=new Float64Array(n);
+for(let k=0;k<n;k++){
+const a=pts[k],b=pts[k+1];
+x0[k]=a[0];z0[k]=a[1];dx[k]=b[0]-a[0];dz[k]=b[1]-a[1];
+const l2=dx[k]*dx[k]+dz[k]*dz[k];
+il2[k]=l2>0?1/l2:0;w0[k]=a[2];dw[k]=b[2]-a[2];
+}
+const gx0=860,gz0=-320,cell=48,gw=20,gh=25,buckets=new Array(gw*gh);
+const halfDiag=cell*0.72,reach=280;
+for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){
+const cx=gx0+(i+0.5)*cell,cz=gz0+(j+0.5)*cell,ds=new Float64Array(n);
+let dmin=1e9;
+for(let k=0;k<n;k++){
+const t=clamp(((cx-x0[k])*dx[k]+(cz-z0[k])*dz[k])*il2[k],0,1);
+ds[k]=Math.hypot(cx-(x0[k]+dx[k]*t),cz-(z0[k]+dz[k]*t))-(w0[k]+dw[k]*t);
+if(ds[k]<dmin)dmin=ds[k];
+}
+if(dmin-halfDiag>reach){buckets[j*gw+i]=null;continue;}
+const idx=[];
+for(let k=0;k<n;k++)if(ds[k]<=dmin+2*halfDiag+32)idx.push(k);
+buckets[j*gw+i]=new Uint8Array(idx);
+}
+return{x0,z0,dx,dz,il2,w0,dw,gx0,gz0,cell,gw,gh,gx1:gx0+gw*cell,gz1:gz0+gh*cell,buckets};
+})();
+function riverArmEdge(x,z){
+const S=_RV_SEG;
+if(x<S.gx0||x>=S.gx1||z<S.gz0||z>=S.gz1)return 1e9;
+const list=S.buckets[(((z-S.gz0)/S.cell)|0)*S.gw+(((x-S.gx0)/S.cell)|0)];
+if(!list)return 1e9;
+let best=1e9;
+for(let m=0;m<list.length;m++){
+const k=list[m],t=clamp(((x-S.x0[k])*S.dx[k]+(z-S.z0[k])*S.dz[k])*S.il2[k],0,1);
+const d=Math.hypot(x-(S.x0[k]+S.dx[k]*t),z-(S.z0[k]+S.dz[k]*t))-(S.w0[k]+S.dw[k]*t);
+if(d<best)best=d;
+}
+return best;
+}
 function riverEdge(x,z){
 if(x<RIVER.x0)return 1e9;
+let d=1e9;
+if(x<1760)d=riverArmEdge(x,z);
+if(x>=1660){
 riverLineQ(x,_rv);
-const dx=Math.max(0,RIVER_LINE[0][0]-x),
-dz=z-_rv[0],
-d=Math.sqrt(dx*dx+(dz*dz)/(1+_rv[1]*_rv[1]))-_rv[2];
+const dz=Math.abs(z-_rv[0])/Math.hypot(1,_rv[1])-_rv[2];
+if(dz<d)d=dz;
+}
 return d>1500?d:d+(vnoise(x*0.021,z*0.021)-0.5)*16;
 }
 const inRiver=(x,z,e)=>riverEdge(x,z)<e;
@@ -5618,7 +5784,8 @@ const RIVER_MELT=9;
 function riverCut(h,x,z){
 const t=riverEdge(x,z);
 if(t>1500)return h;
-const steep=0.38+0.34*vnoise(x*0.009+4.2,z*0.009),
+const gorge=0.22*clamp((1600-x)/300,0,1),
+steep=0.38+gorge+0.34*vnoise(x*0.009+4.2,z*0.009),
 bank=RIVER.y+(t<0?-Math.min(RIVER.bed,-t*0.28):0.1*t+steep*Math.max(0,t-5)),
 k=clamp(0.5+(bank-h)/(2*RIVER_MELT),0,1);
 return bank+(h-bank)*k-RIVER_MELT*k*(1-k);
@@ -5645,6 +5812,8 @@ rail:0.35,
 wall:0.3,
 };
 const BRIDGE={x:1900,z:-228,x1:1796,z1:241,y:22,y1:30,crest:3,tx:0,tz:0,L:0};
+const BRIDGE2={x:1329,z:268,x1:1196,z1:41,y:0,y1:0,crest:0,tx:0,tz:0,L:0,s0:0};
+const BRIDGES=[BRIDGE,BRIDGE2];
 const HW_CTRL=[
 [1840,-1756],
 [1905,-1715],
@@ -5676,6 +5845,10 @@ name:'SOUTH HIGHWAY',
 west:3,
 eastAt:[1716,449],
 to:[-795,-427],
+exits:[
+[-1115,1087],
+[-1202,914],
+],
 gap:6,
 };
 const SHW_CTRL=[
@@ -5742,15 +5915,28 @@ for(let i=i0;i<=i1;i++){
 const u=(pts[i][5]-B.s0)/B.L;
 pts[i][1]=lerp(pts[i0][1],pts[i1][1],u*u*(3-2*u))+B.crest*(0.5-0.5*Math.cos(u*TAU));
 }
+const B2=BRIDGE2,
+j0=near(B2.x,B2.z),
+j1=near(B2.x1,B2.z1);
+[B2.x,B2.y,B2.z]=pts[j0];
+[B2.x1,B2.y1,B2.z1]=pts[j1];
+B2.L=pts[j1][5]-pts[j0][5];
+B2.s0=pts[j0][5];
+const blen2=Math.hypot(B2.x1-B2.x,B2.z1-B2.z);
+B2.tx=(B2.x1-B2.x)/blen2;
+B2.tz=(B2.z1-B2.z)/blen2;
+for(let i=j0;i<=j1;i++)pts[i][1]=lerp(B2.y,B2.y1,(pts[i][5]-B2.s0)/B2.L);
 const N=pts.length-1,
 {slim,taper,gap}=HW;
 pts.forEach((p,i)=>{
 const end=Math.min(i,N-i),
-cut=Math.abs(i-it)<=gap||Math.abs(i-itS)<=SHW.gap;
+cut=Math.abs(i-it)<=gap||Math.abs(i-itS)<=SHW.gap,
+onB=(i>=i0&&i<=i1)||(i>=j0&&i<=j1),
+rail=(i>=i0-44&&i<=i1+20)||(i>=j0-10&&i<=j1+10);
 p[6]=lerp(HW.slimHw,HW.hw,smooth(slim,slim+taper,end));
-p[7]=(i>=i0&&i<=i1?HW_DECK:0)|(end>=slim+taper&&!cut?HW_MEDIAN:0)|(i>=i0-44&&i<=i1+20?HW_RAIL:0);
+p[7]=(onB?HW_DECK:0)|(end>=slim+taper&&!cut?HW_MEDIAN:0)|(rail?HW_RAIL:0);
 });
-ROADS.hwy={pts,T,it,itS,i0,i1,side};
+ROADS.hwy={pts,T,it,itS,i0,i1,j0,j1,side};
 const x0=HW.door[0]+ROAD_HW[RK.AVENUE]+CITY_R,
 x1=pts[it][0]-HW.hw-TEE_R,
 z=HW.door[1],
@@ -5785,28 +5971,32 @@ roadPath([
 ]),
 ),
 line={pts,L:pts[pts.length-1][5]};
+const N=pts.length-1,
+{slim,taper}=HW,
+near=(x,z)=>pts.reduce((m,p,i)=>(Math.hypot(p[0]-x,p[2]-z)<Math.hypot(pts[m][0]-x,pts[m][2]-z)?i:m),0),
+exitIdx=SHW.exits.map(([x,z])=>near(x,z));
 roadDrape(
 line,
 [
 [0,E[1],16],
+...exitIdx.map(k=>[pts[k][5],dryH(pts[k][0],pts[k][2])+0.4,22]),
 [line.L,W.y,16],
 ],
 dryH,
 HW.grade,
 );
-const N=pts.length-1,
-{slim,taper}=HW,
-rail=new Uint8Array(pts.length);
+const rail=new Uint8Array(pts.length);
 for(let i=slim+taper;i<=N-slim-taper;i++){
 if(pts[i][1]-dryH(pts[i][0],pts[i][2])>1.8)
 for(let k=Math.max(slim+taper,i-8);k<=Math.min(N-slim-taper,i+8);k++)rail[k]=1;
 }
 pts.forEach((p,i)=>{
-const end=Math.min(i,N-i);
+const end=Math.min(i,N-i),
+cut=exitIdx.some(k=>Math.abs(i-k)<=SHW.gap);
 p[6]=lerp(HW.slimHw,HW.hw,smooth(slim,slim+taper,end));
-p[7]=(end>=slim+taper?HW_MEDIAN:0)|(rail[i]?HW_RAIL:0);
+p[7]=(end>=slim+taper&&!cut?HW_MEDIAN:0)|(rail[i]&&!cut?HW_RAIL:0);
 });
-ROADS.hwySouth={pts,W,L:line.L};
+ROADS.hwySouth={pts,W,L:line.L,exitIdx};
 boundsGrow(pts.map(p=>[p[0],p[2]]));
 }
 function hwyFoot(r,[x,z]){
@@ -5861,24 +6051,38 @@ ROADS.hwy.main=main;
 southHwyBuild(pad,piece,seam);
 }
 function southHwyBuild(pad,piece,seam){
-const{pts:sPts,W}=ROADS.hwySouth,
+const{pts:sPts,W,exitIdx}=ROADS.hwySouth,
 {pts:ePts,itS,main}=ROADS.hwy,
 {slim,taper}=HW,
+{gap}=SHW,
+[e0,e1]=exitIdx,
 sN=sPts.length-1,
 reach=HW.slimHw+TEE_R;
 const sEast=piece(sPts,0,slim,false,SHW.name),
-sMain=piece(sPts,slim+taper,sN-slim-taper,true,SHW.name),
+sMain=[
+piece(sPts,slim+taper,e0-gap,true,SHW.name),
+piece(sPts,e0+gap,e1-gap,true,SHW.name),
+piece(sPts,e1+gap,sN-slim-taper,true,SHW.name),
+],
 sWest=piece(sPts,sN-slim,sN,false,SHW.name);
 const E=ePts[itS],
 jS=junctionAdd(E[0],E[2],E[1],'tee',HW.hw);
-pad(ePts,itS-SHW.gap,itS+SHW.gap);
+pad(ePts,itS-gap,itS+gap);
 roadArm(jS,main[1],1);
 roadArm(jS,main[2],0);
 roadArm(jS,sEast,0);
 flareAdd(sPts[0],-1,TEE_R,RK.COUNTRY,false,HW.slimHw);
 flareLean(ROADS.hwy,itS,[sPts[0][0],sPts[0][1],sPts[0][2],-sPts[0][3],-sPts[0][4]]);
-seam(sPts,slim,slim+taper,sEast,sMain);
-seam(sPts,sN-slim-taper,sN-slim,sMain,sWest);
+seam(sPts,slim,slim+taper,sEast,sMain[0]);
+const exitJ=exitIdx.map((k,idx)=>{
+const Q=sPts[k],
+j=junctionAdd(Q[0],Q[2],Q[1],'tee',HW.hw);
+pad(sPts,k-gap,k+gap);
+roadArm(j,sMain[idx],1);
+roadArm(j,sMain[idx+1],0);
+return{j,k};
+});
+seam(sPts,sN-slim-taper,sN-slim,sMain[2],sWest);
 const wJ=junctionAdd(W.x,W.z,W.y,'tee',ROAD_HW[RK.COUNTRY],{mid:SHW.west}),
 wReach=reach+2;
 roadArm(wJ,sWest,1);
@@ -5886,10 +6090,23 @@ ROADS.junctions[wJ].arms.push({ri:SHW.west,s:W.s-wReach,dir:-1},{ri:SHW.west,s:W
 flareAdd(sPts[sN],1,TEE_R,RK.COUNTRY,false,HW.slimHw);
 flareLean(ROADS.list[SHW.west],W.k,sPts[sN]);
 ROADS.hwySouth.main=sMain;
+ROADS.hwySouth.exitJ=exitJ;
 }
+let _nearB=BRIDGE;
 function bridgeIn(x,z){
-const u=(x-BRIDGE.x)*BRIDGE.tx+(z-BRIDGE.z)*BRIDGE.tz;
-return Math.min(u,BRIDGE.L-u);
+let best=-1e9;
+for(const B of BRIDGES){
+const dx=x-B.x,
+dz=z-B.z;
+if(Math.abs(-dx*B.tz+dz*B.tx)>60)continue;
+const d=dx*B.tx+dz*B.tz,
+u=Math.min(d,B.L-d);
+if(u>best){
+best=u;
+_nearB=B;
+}
+}
+return best;
 }
 function underDeck(h,x,z,ry,e,w){
 const u=bridgeIn(x,z),
@@ -5934,10 +6151,11 @@ if(push)vehicleBounce(-tz*sg*Math.sign(push),tx*sg*Math.sign(push),Math.abs(push
 }
 function collideAbutment(){
 const V=VEH,
-u=bridgeIn(V.x,V.z);
+u=bridgeIn(V.x,V.z),
+B=_nearB;
 if(_wq[0]>HW.hw+1||V.y>_wq[1]-1.2||u>5)return;
-const far=(V.x-BRIDGE.x)*BRIDGE.tx+(V.z-BRIDGE.z)*BRIDGE.tz>BRIDGE.L/2?-1:1;
-vehicleBounce(BRIDGE.tx*far,BRIDGE.tz*far,5-u,0,0,1.1);
+const far=(V.x-B.x)*B.tx+(V.z-B.z)*B.tz>B.L/2?-1:1;
+vehicleBounce(B.tx*far,B.tz*far,5-u,0,0,1.1);
 }
 function wallBetween(x0,z0,x1,z1,y,m){
 const look=wallLook(x1,z1,y);
@@ -9385,7 +9603,7 @@ const w=h+(S[o+11]===RK.HIGHWAY?8:0),dx=Math.max(Math.abs((S[o]+S[o+3])/2-cx)-w,
 return Math.sqrt(m);
 }
 function builtInBox(x,z,size){
-const M=SUBM;if(x>M.x0+M.w*M.cell||z>M.z0+M.h*M.cell||x+size<M.x0||z+size<M.z0)return false;
+if(!SUB_MASKS.some(M=>!(x>M.x0+M.w*M.cell||z>M.z0+M.h*M.cell||x+size<M.x0||z+size<M.z0)))return false;
 for(let j=-4;j<=size+4;j+=4)for(let i=-4;i<=size+4;i+=4){const m=subMaskAt(x+i,z+j);if(m&&m!==SM_GREEN)return true;}
 return false;
 }
@@ -11202,9 +11420,9 @@ text(t,x+20,y,642,56,'cond',46,'#f0ece0');
 });
 streetNames().forEach((t,i)=>{
 const x=(i%6)*340,
-y=2990+Math.floor(i/6)*56;
-panel('st:'+t,x,y,340,56,'#12502f','#f2f2ee',3);
-text(t,x+16,y,308,56,'sans',34,'#f7f7f2');
+y=2990+Math.floor(i/6)*48;
+panel('st:'+t,x,y,340,48,'#12502f','#f2f2ee',3);
+text(t,x+16,y,308,48,'sans',32,'#f7f7f2');
 });
 roadSigns(g,panel,text);
 billboards(g,panel,text);
@@ -11319,12 +11537,12 @@ big('gCity',0,'DOWNTOWN','CITY CENTRE  ↑');
 big('gTrack',1,'AERO CIRCUIT','TRACK ACCESS  ↑');
 big('gForest',2,'SCENIC ROUTE','FOREST LOOP  ↑');
 big('gWelcome',3,'PORT AERO','PLEASE DRIVE SLOWLY');
-const HY=3640;
+const HY=3720;
 big('hwBridge',0,'EAST HIGHWAY','RIVER BRIDGE  ↑',HY);
 big('hwExitR',1,'DOWNTOWN','CITY LINK  →',HY);
 big('hwExitL',2,'DOWNTOWN','←  CITY LINK',HY);
 big('hwMaple',3,'MAPLE RIDGE','FERNHILL  ↑',HY);
-const HY2=3820;
+const HY2=3900;
 big('hwSouth',0,'SOUTH HIGHWAY','WEST LOOP  ↑',HY2);
 big('hwSouthL',1,'SOUTH HIGHWAY','←  WEST LOOP',HY2);
 big('hwSouthR',2,'SOUTH HIGHWAY','EAST HWY  →',HY2);
@@ -16428,16 +16646,26 @@ board(Q[Q.length-13],-1,HW.slimHw+3.2,'hwSouthR');
 }
 function riverMesh(S,done){
 const b=S.b,
-[x0,,w0]=RIVER_LINE[0],
-over=40;
+over=10,
+p0=RIVER_ARM[0],
+lead=p0[4]+over;
 S.mat(CTM.WATER,[0.02,0.04,0.045],255);
-let last=-1;
-for(let x=x0-w0-over,dx=20;x<RIVER.x1;x+=dx){
+for(const e of[-1,1])
+b.v(p0[0]-p0[2]*lead-p0[3]*e*lead,RIVER.y,p0[1]-p0[3]*lead+p0[2]*e*lead,0,1,0,p0[0],e);
+let last=0;
+for(let k=0;k<RIVER_ARM.length-1;k++){
+const[ax,az,tx,tz,w]=RIVER_ARM[k],
+i=b.nv;
+for(const e of[-1,1])b.v(ax-tz*e*(w+over),RIVER.y,az+tx*e*(w+over),0,1,0,ax,e);
+b.quadI(last,last+1,i+1,i);
+last=i;
+}
+for(let x=1660,dx=20;x<RIVER.x1;x+=dx){
 riverLineQ(x,_rv);
 const[z,,w]=_rv,
 i=b.nv;
-for(const e of[-1,1])b.v(x,RIVER.y,z+e*(w+over),0,1,0,x,e);
-if(last>=0)b.quadI(last,last+1,i+1,i);
+for(const e of[-1,1])b.v(x,RIVER.y,z+e*(w+40),0,1,0,x,e);
+b.quadI(last,last+1,i+1,i);
 last=i;
 if(x>2600)dx=60;
 }
@@ -16457,19 +16685,23 @@ b.quad(...at(p,a,...n),...at(p,a,...s),...at(q,c,...s),...at(q,c,...n),0,0,Math.
 });
 b.quad(...at(q,c,1,1),...at(q,c,1,-1),...at(q,c,-1,-1),...at(q,c,-1,1));
 }
-const deckY=u=>{
+const deckYAt=(B,i0,i1,u)=>{
 const P=ROADS.hwy.pts,
-{i0,i1}=ROADS.hwy,
-f=clamp((u/BRIDGE.L)*(i1-i0),0,i1-i0),
+f=clamp((u/B.L)*(i1-i0),0,i1-i0),
 k=Math.min(i1-i0-1,Math.floor(f));
 return lerp(P[i0+k][1],P[i0+k+1][1],f-k);
 };
+const deckY=u=>deckYAt(BRIDGE,ROADS.hwy.i0,ROADS.hwy.i1,u);
 function bridgeDeck(S,done){
 const b=S.b,
 w=HW.hw,
-{i0,i1}=ROADS.hwy;
-for(let i=i0;i<i1;i+=40){
-const e=Math.min(i1,i+40);
+{i0,i1,j0,j1}=ROADS.hwy;
+for(const[a,z,B]of[
+[i0,i1,BRIDGE],
+[j0,j1,BRIDGE2],
+]){
+for(let i=a;i<z;i+=40){
+const e=Math.min(z,i+40);
 for(const k of[1,-1]){
 const R=hwyRows(ROADS.hwy.pts,i,e,k,2);
 S.mat(CTM.WALL,CONCRETE,WALL.CONCRETE|CLEAN);
@@ -16494,8 +16726,8 @@ for(const r of R)S.at(r[0]+r[3]*(w+0.5),r[1],r[2]+r[4]*(w+0.5),r[3],r[4],()=>S.b
 }
 done(3500,7);
 }
-for(const u of[0,BRIDGE.L])
-bridgeAt(S,u,()=>{
+for(const u of[0,B.L])
+S.at(B.x+B.tx*u,deckYAt(B,a,z,u),B.z+B.tz*u,B.tx,B.tz,()=>{
 const k=u?-1:1;
 S.mat(CTM.WALL,CONCRETE,WALL.CONCRETE|CLEAN);
 S.box(Math.min(-2*k,4*k),Math.max(-2*k,4*k),-15,-0.45,-w-1.1,w+1.1);
@@ -16503,6 +16735,7 @@ S.mat(CTM.PAINT,IRON,110,170);
 S.box(-0.16,0.16,-0.1,0.012,-w,w);
 });
 done(3500,7);
+}
 }
 const bridgeAt=(S,u,fn)=>S.at(BRIDGE.x+BRIDGE.tx*u,deckY(u),BRIDGE.z+BRIDGE.tz*u,BRIDGE.tx,BRIDGE.tz,fn);
 function bridgePylon(S,u){
@@ -16545,6 +16778,22 @@ S.mat(CTM.GLOW,[1,0.08,0.05],230);
 for(const k of[-1,1])S.box(-0.25,0.25,q.top+1.5,q.top+2.1,k*2-0.25,k*2+0.25);
 });
 }
+function bridgePier(S,B,a,z,u){
+const b=S.b,
+y0=deckYAt(B,a,z,u),
+off=HW.hw+2.2;
+S.at(B.x+B.tx*u,y0,B.z+B.tz*u,B.tx,B.tz,()=>{
+S.mat(CTM.WALL,PYLON,WALL.CONCRETE|CLEAN);
+for(const k of[-1,1]){
+const x=B.x+B.tx*u-B.tz*k*off,
+z=B.z+B.tz*u+B.tx*k*off,
+ground=Math.min(hfAt(x,z),RIVER.y+6)-y0-4;
+taperPost(b,[0,ground,k*off],[0,-3.2,k*(off-0.8)],[1.8,1.5],[1.4,1.2]);
+solidAdd(x,z,1.5,SOLID_FIRM);
+}
+S.box(-1.5,1.5,-5.2,-2.6,-off-1.3,off+1.3);
+});
+}
 function highwayBuild(){
 const rs=new RangeSet(CITY.fam,CITY.bg),
 S=new Street(new MeshBuilder(1<<17));
@@ -16560,6 +16809,10 @@ riverMesh(S,done);
 bridgeDeck(S,done);
 for(const f of[PYL.at,1-PYL.at]){
 bridgePylon(S,BRIDGE.L*f);
+done(6000,7);
+}
+for(const f of[0.2,0.39,0.61,0.8]){
+bridgePier(S,BRIDGE2,ROADS.hwy.j0,ROADS.hwy.j1,BRIDGE2.L*f);
 done(6000,7);
 }
 WORLD.stats.tris.highway=S.b.ni/3;
@@ -17107,7 +17360,8 @@ return keys;
 const TF_MAX=64,
 TF_MODES=[0,40,TF_MAX],
 TF_NAMES=['Off','Normal','Busy'];
-const TF_SPEED=[21,13.5,16,9.5,9,27];
+const TF_SPEED=[21,13.5,16,9.5,9,23];
+const TF_HWY_FAST=32;
 const TF_RACE=0.55,
 TF_RACERS=2;
 const TF_CIRCLE=0.62;
@@ -17158,8 +17412,9 @@ p.id=TRAFFIC.paths.length;
 TRAFFIC.paths.push(p);
 return p;
 }
-function pathSpeeds(p,cruise){
+function pathSpeeds(p,cruise,kind){
 const n=p.n,
+lat=kind===RK.HIGHWAY?8.5:2.6,
 v=(p.V=new Float32Array(n).fill(cruise));
 for(let i=1;i<n-1;i++){
 const ax=p.X[i]-p.X[i-1],
@@ -17169,10 +17424,11 @@ bz=p.Z[i+1]-p.Z[i],
 la=Math.hypot(ax,az),
 lb=Math.hypot(bx,bz);
 const k=Math.abs(Math.atan2(ax*bz-az*bx,ax*bx+az*bz))/Math.max(0.5,(la+lb)*0.5);
-if(k>1e-4)v[i]=Math.min(cruise,Math.sqrt(2.6/k));
+if(k>1e-4)v[i]=Math.min(cruise,Math.sqrt(lat/k));
 }
 for(let i=n-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]*v[i+1]+3.6*(p.S[i+1]-p.S[i])));
 }
+const laneCruise=(kind,idx)=>(kind===RK.HIGHWAY&&idx===0?TF_HWY_FAST:TF_SPEED[kind]||12);
 function laneBuild(ri,dir,idx,s0,s1){
 const r=ROADS.list[ri],
 off=r.lanes[idx],
@@ -17201,8 +17457,9 @@ X.reverse();
 Y.reverse();
 Z.reverse();
 }
-const p=pathFinish({X,Y,Z,lane:true,ri,dir,idx,nLanes:r.lanes.length,kind:r.kind,next:[],from:-1,to:-1,gate:false});
-pathSpeeds(p,TF_SPEED[r.kind]||12);
+const cruise=laneCruise(r.kind,idx),
+p=pathFinish({X,Y,Z,lane:true,ri,dir,idx,nLanes:r.lanes.length,kind:r.kind,cruise,next:[],from:-1,to:-1,gate:false});
+pathSpeeds(p,cruise,r.kind);
 TRAFFIC.lanes.push(p);
 return p;
 }
@@ -17237,8 +17494,8 @@ X.push(c0*x0+c1*(x0+da[0]*h)+c2*(x1-db[0]*h)+c3*x1);
 Z.push(c0*z0+c1*(z0+da[1]*h)+c2*(z1-db[1]*h)+c3*z1);
 Y.push(ROADS.junctions[j].kind==='seam'&&roadSampleQ(X[i],Z[i],_rq)?_rq[1]:lerp(a.Y[e],b.Y[0],t));
 }
-const p=pathFinish({X,Y,Z,lane:false,j,turn,a:a.id,b:b.id,ew:Math.abs(da[0])>Math.abs(da[1])?1:0,clash:[],kind:a.kind});
-pathSpeeds(p,turn===0?Math.min(TF_SPEED[a.kind],TF_SPEED[b.kind]):turn>0?5.5:7);
+const p=pathFinish({X,Y,Z,lane:false,j,turn,a:a.id,b:b.id,idx:a.idx,ew:Math.abs(da[0])>Math.abs(da[1])?1:0,clash:[],kind:a.kind});
+pathSpeeds(p,turn===0?Math.min(a.cruise,b.cruise):turn>0?5.5:7,a.kind);
 a.next.push(p.id);
 return p;
 }
@@ -17403,6 +17660,7 @@ pick:-1,
 held:false,
 s:0,
 v:0,
+vjit:0,
 acc:0,
 spin:0,
 x:0,
@@ -17492,6 +17750,7 @@ c.halfW=ty.halfW;
 c.L=ty.L;
 c.acc=c.steer=c.pitch=c.shy=0;
 c.idle=c.hidden=c.stuck=0;
+c.vjit=TRAFFIC.rng();
 c.dmg.fill(0);
 TCARS.set(c.k,type,rgb[0],rgb[1],rgb[2],taxi);
 TCARS.show(c.k,true);
@@ -17619,7 +17878,7 @@ dir[1]=hz/l;
 carDress(c,type,rgb,taxi);
 c.path=p.id;
 c.s=s;
-c.v=p.V[i]*0.8;
+c.v=p.kind===RK.HIGHWAY?hwySpeed(p,c,p.V[i]):p.V[i]*0.8;
 c.fx=_tp[0];
 c.fz=_tp[2];
 c.rx=c.fx-dir[0]*c.L;
@@ -17631,6 +17890,8 @@ return true;
 }
 return false;
 }
+const hwySpeed=(p,c,base)=>
+p.kind===RK.HIGHWAY?base*(p.idx===0?0.95+0.15*c.vjit:0.86+0.16*c.vjit):base;
 const _near=new Float64Array(1);
 function pathNearest(p,x,z){
 let best=1e18,
@@ -17814,7 +18075,7 @@ let p=T.paths[c.path];
 const i=pathAt(p,c.s,_tp);
 const shy=p.lane&&racerComing(c)?TF_SHY[p.kind]:0;
 c.shy+=clamp(shy-c.shy,-1.2*TF_DT,1.8*TF_DT);
-let v0=Math.max(2.5,p.V[i]*(shy?0.7:1));
+let v0=Math.max(2.5,hwySpeed(p,c,p.V[i])*(shy?0.7:1));
 carAhead(c);
 carBlocked(c);
 let acc=idm(c.v,v0,_ahead[0],c.v-_ahead[1]);
@@ -23367,12 +23628,18 @@ g.stroke();
 return c;
 }
 function mapWater(g,xMax=TRK.bx1+80){
-const[x0,z0,w0]=RIVER_LINE[0],
+const p0=RIVER_ARM[0],
+a0=Math.atan2(p0[3],p0[2]),
 far=[];
 g.fillStyle=RH_WATER;
 g.beginPath();
-g.arc(x0,z0,w0,PI/2,PI*1.5);
-for(let x=x0;x<=xMax;x+=20){
+g.arc(p0[0],p0[1],p0[4],a0+PI/2,a0+PI*1.5);
+for(let i=1;i<RIVER_ARM.length-1;i++){
+const[x,z,tx,tz,w]=RIVER_ARM[i];
+g.lineTo(x+tz*w,z-tx*w);
+far.push([x-tz*w,z+tx*w]);
+}
+for(let x=1660;x<=xMax;x+=20){
 riverLineQ(x,_rv);
 g.lineTo(x,_rv[0]-_rv[2]);
 far.push([x,_rv[0]+_rv[2]]);
@@ -23532,6 +23799,7 @@ z1=Math.max(z1,b[3]);
 };
 if(ROADS.cityBox)grow(ROADS.cityBox);
 if(typeof SUBURBS!=='undefined')for(const[,...b]of SUBURBS)grow(b);
+if(typeof SW_SUB!=='undefined')grow(SW_SUB.box);
 WMAP.bounds=[x0-120,z0-120,x1+160,z1+120];
 let tx0=1e9,
 tz0=1e9,
@@ -23545,7 +23813,7 @@ tz1=Math.max(tz1,TRK.z[i]);
 }
 WMAP.trkCx=(tx0+tx1)/2;
 WMAP.trkCz=(tz0+tz1)/2;
-const major=new Set(['Old Town','Downtown','Fernhill','Maple Ridge','East Highway','South Highway','Lakeside','Forest Loop']);
+const major=new Set(['Old Town','Downtown','Fernhill','Maple Ridge','Briarwood','East Highway','South Highway','Lakeside','Forest Loop']);
 const seen=new Map();
 for(const d of ROADS.districts){
 if(d.name==='South Highway')continue;
@@ -23647,6 +23915,12 @@ g.lineCap=g.lineJoin='round';
 if(typeof SUBURBS!=='undefined'){
 g.fillStyle='#121a21';
 for(const[,x0,z0,x1,z1]of SUBURBS)g.fillRect(x0,z0,x1-x0,z1-z0);
+if(typeof SW_SUB!=='undefined'){
+g.beginPath();
+SW_SUB.poly.forEach(([x,z],i)=>(i?g.lineTo(x,z):g.moveTo(x,z)));
+g.closePath();
+g.fill();
+}
 }
 if(ROADS.cityBox){
 const[cx0,cz0,cx1,cz1]=ROADS.cityBox;

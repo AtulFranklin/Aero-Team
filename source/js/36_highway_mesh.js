@@ -158,16 +158,26 @@ function hwyBoards(S, done) {
 // ---- water ----
 function riverMesh(S, done) {
   const b = S.b,
-    [x0, , w0] = RIVER_LINE[0],
-    over = 40; // reaches under the banks
+    over = 10, // reaches under the banks past shoreline noise
+    p0 = RIVER_ARM[0],
+    lead = p0[4] + over;
   S.mat(CTM.WATER, [0.02, 0.04, 0.045], 255);
-  let last = -1;
-  for (let x = x0 - w0 - over, dx = 20; x < RIVER.x1; x += dx) {
+  for (const e of [-1, 1])
+    b.v(p0[0] - p0[2] * lead - p0[3] * e * lead, RIVER.y, p0[1] - p0[3] * lead + p0[2] * e * lead, 0, 1, 0, p0[0], e);
+  let last = 0;
+  for (let k = 0; k < RIVER_ARM.length - 1; k++) {
+    const [ax, az, tx, tz, w] = RIVER_ARM[k],
+      i = b.nv;
+    for (const e of [-1, 1]) b.v(ax - tz * e * (w + over), RIVER.y, az + tx * e * (w + over), 0, 1, 0, ax, e);
+    b.quadI(last, last + 1, i + 1, i);
+    last = i;
+  }
+  for (let x = 1660, dx = 20; x < RIVER.x1; x += dx) {
     riverLineQ(x, _rv);
     const [z, , w] = _rv,
       i = b.nv;
-    for (const e of [-1, 1]) b.v(x, RIVER.y, z + e * (w + over), 0, 1, 0, x, e);
-    if (last >= 0) b.quadI(last, last + 1, i + 1, i);
+    for (const e of [-1, 1]) b.v(x, RIVER.y, z + e * (w + 40), 0, 1, 0, x, e);
+    b.quadI(last, last + 1, i + 1, i);
     last = i;
     if (x > 2600) dx = 60;
   }
@@ -190,54 +200,59 @@ function taperPost(b, p, q, a, c) {
   });
   b.quad(...at(q, c, 1, 1), ...at(q, c, 1, -1), ...at(q, c, -1, -1), ...at(q, c, -1, 1));
 }
-// deck height u metres into the bridge
-const deckY = u => {
+// deck height u metres into a bridge
+const deckYAt = (B, i0, i1, u) => {
   const P = ROADS.hwy.pts,
-    { i0, i1 } = ROADS.hwy,
-    f = clamp((u / BRIDGE.L) * (i1 - i0), 0, i1 - i0),
+    f = clamp((u / B.L) * (i1 - i0), 0, i1 - i0),
     k = Math.min(i1 - i0 - 1, Math.floor(f));
   return lerp(P[i0 + k][1], P[i0 + k + 1][1], f - k);
 };
+const deckY = u => deckYAt(BRIDGE, ROADS.hwy.i0, ROADS.hwy.i1, u);
 function bridgeDeck(S, done) {
   const b = S.b,
     w = HW.hw,
-    { i0, i1 } = ROADS.hwy;
-  for (let i = i0; i < i1; i += 40) {
-    const e = Math.min(i1, i + 40);
-    for (const k of [1, -1]) {
-      const R = hwyRows(ROADS.hwy.pts, i, e, k, 2);
-      S.mat(CTM.WALL, CONCRETE, WALL.CONCRETE | CLEAN);
-      profile(b, R, [
-        [w, -0.02],
-        [w + 0.33, 0.04],
-        [w + 0.38, 0.8],
-        [w + 0.62, 0.8],
-        [w + 0.7, -0.1],
-        [w + 0.95, -0.12],
-        [w + 0.95, -0.95],
-        [6, -2.7],
-        [0, -2.7],
-      ]);
-      S.mat(CTM.PAINT, STEEL, 90, 190);
-      b.tube(
-        R.map(r => [r[0] + r[3] * (w + 0.5), r[1] + 1.15, r[2] + r[4] * (w + 0.5)]),
-        0.05,
-        6,
-      );
-      for (const r of R) S.at(r[0] + r[3] * (w + 0.5), r[1], r[2] + r[4] * (w + 0.5), r[3], r[4], () => S.box(-0.03, 0.03, 0.78, 1.15, -0.03, 0.03));
+    { i0, i1, j0, j1 } = ROADS.hwy;
+  for (const [a, z, B] of [
+    [i0, i1, BRIDGE],
+    [j0, j1, BRIDGE2],
+  ]) {
+    for (let i = a; i < z; i += 40) {
+      const e = Math.min(z, i + 40);
+      for (const k of [1, -1]) {
+        const R = hwyRows(ROADS.hwy.pts, i, e, k, 2);
+        S.mat(CTM.WALL, CONCRETE, WALL.CONCRETE | CLEAN);
+        profile(b, R, [
+          [w, -0.02],
+          [w + 0.33, 0.04],
+          [w + 0.38, 0.8],
+          [w + 0.62, 0.8],
+          [w + 0.7, -0.1],
+          [w + 0.95, -0.12],
+          [w + 0.95, -0.95],
+          [6, -2.7],
+          [0, -2.7],
+        ]);
+        S.mat(CTM.PAINT, STEEL, 90, 190);
+        b.tube(
+          R.map(r => [r[0] + r[3] * (w + 0.5), r[1] + 1.15, r[2] + r[4] * (w + 0.5)]),
+          0.05,
+          6,
+        );
+        for (const r of R) S.at(r[0] + r[3] * (w + 0.5), r[1], r[2] + r[4] * (w + 0.5), r[3], r[4], () => S.box(-0.03, 0.03, 0.78, 1.15, -0.03, 0.03));
+      }
+      done(3500, 7);
     }
+    // walls that close the embankment, a steel joint across the lanes
+    for (const u of [0, B.L])
+      S.at(B.x + B.tx * u, deckYAt(B, a, z, u), B.z + B.tz * u, B.tx, B.tz, () => {
+        const k = u ? -1 : 1;
+        S.mat(CTM.WALL, CONCRETE, WALL.CONCRETE | CLEAN);
+        S.box(Math.min(-2 * k, 4 * k), Math.max(-2 * k, 4 * k), -15, -0.45, -w - 1.1, w + 1.1);
+        S.mat(CTM.PAINT, IRON, 110, 170);
+        S.box(-0.16, 0.16, -0.1, 0.012, -w, w);
+      });
     done(3500, 7);
   }
-  // walls that close the embankment, a steel joint across the lanes
-  for (const u of [0, BRIDGE.L])
-    bridgeAt(S, u, () => {
-      const k = u ? -1 : 1;
-      S.mat(CTM.WALL, CONCRETE, WALL.CONCRETE | CLEAN);
-      S.box(Math.min(-2 * k, 4 * k), Math.max(-2 * k, 4 * k), -15, -0.45, -w - 1.1, w + 1.1);
-      S.mat(CTM.PAINT, IRON, 110, 170);
-      S.box(-0.16, 0.16, -0.1, 0.012, -w, w);
-    });
-  done(3500, 7);
 }
 // local axes at u metres into the bridge: x along it, z to the right
 const bridgeAt = (S, u, fn) => S.at(BRIDGE.x + BRIDGE.tx * u, deckY(u), BRIDGE.z + BRIDGE.tz * u, BRIDGE.tx, BRIDGE.tz, fn);
@@ -282,6 +297,22 @@ function bridgePylon(S, u) {
     for (const k of [-1, 1]) S.box(-0.25, 0.25, q.top + 1.5, q.top + 2.1, k * 2 - 0.25, k * 2 + 0.25);
   });
 }
+function bridgePier(S, B, a, z, u) {
+  const b = S.b,
+    y0 = deckYAt(B, a, z, u),
+    off = HW.hw + 2.2;
+  S.at(B.x + B.tx * u, y0, B.z + B.tz * u, B.tx, B.tz, () => {
+    S.mat(CTM.WALL, PYLON, WALL.CONCRETE | CLEAN);
+    for (const k of [-1, 1]) {
+      const x = B.x + B.tx * u - B.tz * k * off,
+        z = B.z + B.tz * u + B.tx * k * off,
+        ground = Math.min(hfAt(x, z), RIVER.y + 6) - y0 - 4;
+      taperPost(b, [0, ground, k * off], [0, -3.2, k * (off - 0.8)], [1.8, 1.5], [1.4, 1.2]);
+      solidAdd(x, z, 1.5, SOLID_FIRM);
+    }
+    S.box(-1.5, 1.5, -5.2, -2.6, -off - 1.3, off + 1.3);
+  });
+}
 function highwayBuild() {
   const rs = new RangeSet(CITY.fam, CITY.bg),
     S = new Street(new MeshBuilder(1 << 17));
@@ -297,6 +328,10 @@ function highwayBuild() {
   bridgeDeck(S, done);
   for (const f of [PYL.at, 1 - PYL.at]) {
     bridgePylon(S, BRIDGE.L * f);
+    done(6000, 7);
+  }
+  for (const f of [0.2, 0.39, 0.61, 0.8]) {
+    bridgePier(S, BRIDGE2, ROADS.hwy.j0, ROADS.hwy.j1, BRIDGE2.L * f);
     done(6000, 7);
   }
   WORLD.stats.tris.highway = S.b.ni / 3;

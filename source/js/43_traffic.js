@@ -3,7 +3,8 @@
 const TF_MAX = 64,
   TF_MODES = [0, 40, TF_MAX],
   TF_NAMES = ['Off', 'Normal', 'Busy'];
-const TF_SPEED = [21, 13.5, 16, 9.5, 9, 27]; // cruise m/s by road kind: country, avenue, ramp, side street, suburb, highway
+const TF_SPEED = [21, 13.5, 16, 9.5, 9, 23]; // cruise m/s by road kind: country, avenue, ramp, side street, suburb, highway (right lane; left lane is faster)
+const TF_HWY_FAST = 32; // highway left (fast) lane cruise m/s (~115 km/h)
 const TF_RACE = 0.55, // share of the traffic left during a race
   TF_RACERS = 2; // sports cars kept in reach
 const TF_CIRCLE = 0.62; // cars follow this share of a turning circle
@@ -57,8 +58,9 @@ function pathFinish(p) {
   return p;
 }
 // speed limit per sample: cruise speed, bend grip, then braking distance into slower samples
-function pathSpeeds(p, cruise) {
+function pathSpeeds(p, cruise, kind) {
   const n = p.n,
+    lat = kind === RK.HIGHWAY ? 8.5 : 2.6,
     v = (p.V = new Float32Array(n).fill(cruise));
   for (let i = 1; i < n - 1; i++) {
     const ax = p.X[i] - p.X[i - 1],
@@ -68,10 +70,11 @@ function pathSpeeds(p, cruise) {
       la = Math.hypot(ax, az),
       lb = Math.hypot(bx, bz);
     const k = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)) / Math.max(0.5, (la + lb) * 0.5);
-    if (k > 1e-4) v[i] = Math.min(cruise, Math.sqrt(2.6 / k));
+    if (k > 1e-4) v[i] = Math.min(cruise, Math.sqrt(lat / k));
   }
   for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 3.6 * (p.S[i + 1] - p.S[i])));
 }
+const laneCruise = (kind, idx) => (kind === RK.HIGHWAY && idx === 0 ? TF_HWY_FAST : TF_SPEED[kind] || 12);
 // one lane of a road between two arc positions, offset to the right of travel
 function laneBuild(ri, dir, idx, s0, s1) {
   const r = ROADS.list[ri],
@@ -101,8 +104,9 @@ function laneBuild(ri, dir, idx, s0, s1) {
     Y.reverse();
     Z.reverse();
   }
-  const p = pathFinish({ X, Y, Z, lane: true, ri, dir, idx, nLanes: r.lanes.length, kind: r.kind, next: [], from: -1, to: -1, gate: false });
-  pathSpeeds(p, TF_SPEED[r.kind] || 12);
+  const cruise = laneCruise(r.kind, idx),
+    p = pathFinish({ X, Y, Z, lane: true, ri, dir, idx, nLanes: r.lanes.length, kind: r.kind, cruise, next: [], from: -1, to: -1, gate: false });
+  pathSpeeds(p, cruise, r.kind);
   TRAFFIC.lanes.push(p);
   return p;
 }
@@ -138,8 +142,8 @@ function curveBuild(a, b, j, turn) {
     Z.push(c0 * z0 + c1 * (z0 + da[1] * h) + c2 * (z1 - db[1] * h) + c3 * z1);
     Y.push(ROADS.junctions[j].kind === 'seam' && roadSampleQ(X[i], Z[i], _rq) ? _rq[1] : lerp(a.Y[e], b.Y[0], t));
   }
-  const p = pathFinish({ X, Y, Z, lane: false, j, turn, a: a.id, b: b.id, ew: Math.abs(da[0]) > Math.abs(da[1]) ? 1 : 0, clash: [], kind: a.kind });
-  pathSpeeds(p, turn === 0 ? Math.min(TF_SPEED[a.kind], TF_SPEED[b.kind]) : turn > 0 ? 5.5 : 7);
+  const p = pathFinish({ X, Y, Z, lane: false, j, turn, a: a.id, b: b.id, idx: a.idx, ew: Math.abs(da[0]) > Math.abs(da[1]) ? 1 : 0, clash: [], kind: a.kind });
+  pathSpeeds(p, turn === 0 ? Math.min(a.cruise, b.cruise) : turn > 0 ? 5.5 : 7, a.kind);
   a.next.push(p.id);
   return p;
 }
@@ -314,6 +318,7 @@ const poolCar = k => ({
   held: false,
   s: 0,
   v: 0,
+  vjit: 0,
   acc: 0,
   spin: 0,
   x: 0,
@@ -405,6 +410,7 @@ function carDress(c, type, rgb, taxi) {
   c.L = ty.L;
   c.acc = c.steer = c.pitch = c.shy = 0;
   c.idle = c.hidden = c.stuck = 0;
+  c.vjit = TRAFFIC.rng();
   c.dmg.fill(0);
   TCARS.set(c.k, type, rgb[0], rgb[1], rgb[2], taxi);
   TCARS.show(c.k, true);
@@ -537,7 +543,7 @@ function carSpawn(c, want) {
     carDress(c, type, rgb, taxi);
     c.path = p.id;
     c.s = s;
-    c.v = p.V[i] * 0.8;
+    c.v = p.kind === RK.HIGHWAY ? hwySpeed(p, c, p.V[i]) : p.V[i] * 0.8;
     c.fx = _tp[0];
     c.fz = _tp[2];
     c.rx = c.fx - dir[0] * c.L;
@@ -549,6 +555,8 @@ function carSpawn(c, want) {
   }
   return false;
 }
+const hwySpeed = (p, c, base) =>
+  p.kind === RK.HIGHWAY ? base * (p.idx === 0 ? 0.95 + 0.15 * c.vjit : 0.86 + 0.16 * c.vjit) : base;
 // arc length of the closest point on a path, _near[0] = distance to it
 const _near = new Float64Array(1);
 function pathNearest(p, x, z) {
@@ -741,7 +749,7 @@ function carDrive(c) {
   const i = pathAt(p, c.s, _tp);
   const shy = p.lane && racerComing(c) ? TF_SHY[p.kind] : 0;
   c.shy += clamp(shy - c.shy, -1.2 * TF_DT, 1.8 * TF_DT);
-  let v0 = Math.max(2.5, p.V[i] * (shy ? 0.7 : 1));
+  let v0 = Math.max(2.5, hwySpeed(p, c, p.V[i]) * (shy ? 0.7 : 1));
   carAhead(c);
   carBlocked(c);
   let acc = idm(c.v, v0, _ahead[0], c.v - _ahead[1]);
