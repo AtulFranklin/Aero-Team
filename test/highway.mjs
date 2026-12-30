@@ -25,13 +25,15 @@ const check = (name, ok, info) => {
   if (!ok) bad++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${info === undefined ? '' : '  ' + info}`);
 };
-// point of the highway line, d metres right of the middle
-run('var _hp = ROADS.hwy.pts; function hwAt(i, d) { const p = _hp[i]; return [p[0] - p[4] * d, p[1], p[2] + p[3] * d, Math.atan2(p[4], p[3])]; }');
+// point of a highway line, d metres right of the middle
+run('var _hp = ROADS.hwy.pts, _sp = ROADS.hwySouth.pts; function hwAt(i, d, P = _hp) { const p = P[i]; return [p[0] - p[4] * d, p[1], p[2] + p[3] * d, Math.atan2(p[4], p[3])]; }');
 
 // ---- line ----
 {
   const q = run(`(() => { let g = 0, r = 1e9; for (let i = 4; i < _hp.length - 4; i++) { const a = _hp[i - 4], b = _hp[i + 4], ds = b[5] - a[5], k = Math.abs(headTurn(a[3], a[4], b[3], b[4])) / ds; g = Math.max(g, Math.abs(b[1] - a[1]) / ds); if (_hp[i][7] & HW_MEDIAN) r = Math.min(r, 1 / Math.max(k, 1e-9)); } return { g, r, L: _hp[_hp.length - 1][5], span: BRIDGE.L }; })()`);
   check('highway climbs gently and has wide bends', q.g < 0.066 && q.r > 110, `${(q.L / 1000).toFixed(2)} km, grade ${(q.g * 100).toFixed(1)} %, radius ${q.r.toFixed(0)} m, bridge ${q.span.toFixed(0)} m`);
+  const qs = run(`(() => { let g = 0, r = 1e9; for (let i = 4; i < _sp.length - 4; i++) { const a = _sp[i - 4], b = _sp[i + 4], ds = b[5] - a[5], k = Math.abs(headTurn(a[3], a[4], b[3], b[4])) / ds; g = Math.max(g, Math.abs(b[1] - a[1]) / ds); if (_sp[i][7] & HW_MEDIAN) r = Math.min(r, 1 / Math.max(k, 1e-9)); } return { g, r, L: _sp[_sp.length - 1][5] }; })()`);
+  check('south highway climbs gently and has wide bends', qs.g < 0.066 && qs.r > 110, `${(qs.L / 1000).toFixed(2)} km, grade ${(qs.g * 100).toFixed(1)} %, radius ${qs.r.toFixed(0)} m`);
 }
 // ---- river ----
 {
@@ -65,6 +67,17 @@ run('var _hp = ROADS.hwy.pts; function hwAt(i, d) { const p = _hp[i]; return [p[
     return out;
   })()`);
   check('nobody gets through median or rail', q.through === 0 && q.jump === 0 && q.runs > 300, JSON.stringify(q));
+  const qs = run(`(() => {
+    const out = { runs: 0, through: 0, jump: 0 }, spots = [150, 500, 900, 1350, 1680];
+    for (const i of spots) for (const from of [4, -4, 9, -9]) for (const v of [15, 65]) for (const a of [0.25, 1.2]) for (const way of [1, -1]) {
+      const p = hwAt(i, from, _sp), to = way * Math.sign(from); vehicleReset(0, 0, 0); vehiclePut(p[0], p[1], p[2], p[3] + a * to); VEH.vx = v; out.runs++; const s0 = Math.sign(from);
+      for (let k = 0; k < 100; k++) { const y = VEH.y; vehicleStep(0); if (!roadSampleQ(VEH.x, VEH.z, _wq) || _wq[3] !== RK.HIGHWAY || !(_wq[4] & HW_MEDIAN)) break; const d = wallSide(VEH.x, VEH.z);
+        if (Math.sign(d) !== s0 && Math.abs(d) < 20) { out.through++; break; }
+        if (Math.abs(VEH.y - y) > 1) out.jump++; }
+    }
+    return out;
+  })()`);
+  check('nobody gets through south highway median', qs.through === 0 && qs.jump === 0 && qs.runs > 100, JSON.stringify(qs));
   const under = run(`(() => {
     // drive across the valley under the deck on both shores
     let up = 0, n = 0; for (const u of [0.2, 0.24, 0.8, 0.9]) { const x = BRIDGE.x + BRIDGE.tx * BRIDGE.L * u, z = BRIDGE.z + BRIDGE.tz * BRIDGE.L * u;
@@ -82,8 +95,8 @@ run('var _hp = ROADS.hwy.pts; function hwAt(i, d) { const p = _hp[i]; return [p[
 {
   const q = run(`(() => {
     const T = TRAFFIC, V = VEH, out = {}; T.on = true; T.mode = 1;
-    for (const [name, i] of [['plain', 470], ['bridge', 640], ['taper', 60], ['link', ROADS.hwy.it]]) {
-      carsClear(); const p = hwAt(i, 60); V.x = p[0]; V.z = p[2]; V.y = p[1] - 30; R.cam.pos = [V.x, 12, V.z]; R.cam.fwd = [0, -1, 0]; let n = 0, v = 0, live = 0, off = 0, stuck = 0, wrong = 0;
+    for (const [name, i, P] of [['plain', 470, _hp], ['bridge', 640, _hp], ['taper', 60, _hp], ['link', ROADS.hwy.it, _hp], ['south', 900, _sp], ['westJct', _sp.length - 10, _sp]]) {
+      carsClear(); const p = hwAt(i, 60, P); V.x = p[0]; V.z = p[2]; V.y = p[1] - 30; R.cam.pos = [V.x, 12, V.z]; R.cam.fwd = [0, -1, 0]; let n = 0, v = 0, live = 0, off = 0, stuck = 0, wrong = 0;
       for (let k = 0; k < 60 * 240; k++) { RT[0] += 1 / 60; trafficStep(); if (k % 20) continue; live++; for (const c of T.cars) { if (!c.live || c.hit) continue; const P = T.paths[c.path]; if (P.kind !== RK.HIGHWAY) continue; n++; v += c.v; stuck = Math.max(stuck, c.stuck);
         if (!roadSampleQ(c.x, c.z, _wq) || _wq[0] > _wq[2]) off++; else if (_wq[4] & HW_MEDIAN) { const o = _wq[5], d = wallSide(c.x, c.z), g = Math.cos(c.yaw) * ROADS.segs[o + 7] + Math.sin(c.yaw) * ROADS.segs[o + 8]; if (d * g < 1.5 || Math.abs(c.y - _wq[1]) > 0.4) wrong++; } } }
       out[name] = { cars: +(n / live).toFixed(1), kmh: Math.round(v / n * 3.6), off, wrong, stuck: Math.round(stuck) };
@@ -103,6 +116,15 @@ run('var _hp = ROADS.hwy.pts; function hwAt(i, d) { const p = _hp[i]; return [p[
     return { routes, none, used, bridge, cross, places: [...names].filter(n => n === 'East Highway' || n === 'River Bend').length };
   })()`);
   check('races use highway and bridge and keep to their side', q.none === 0 && q.used > 50 && q.bridge > 10 && q.cross === 0 && q.places === 2, JSON.stringify(q));
+  const qs = run(`(() => {
+    let routes = 0, used = 0, cross = 0, none = 0, shw = 0;
+    for (let k = 0; k < 40; k++) { const p = hwAt(70 + k * 40, k & 1 ? 5.6 : -5.6, _sp), r = routeFind(p[0], p[2], p[3] + (k & 1 ? 0 : PI), 700 + k); if (!r) { none++; continue; } routes++; if (r.places.includes('South Highway')) shw++; let on = false;
+      for (let i = 0; i < r.n; i++) for (const o of [r.O[i], -r.Lf[i], r.R[i]]) { const x = r.X[i] - r.TZ[i] * o, z = r.Z[i] + r.TX[i] * o; if (!roadSampleQ(x, z, _wq) || _wq[3] !== RK.HIGHWAY) continue; on = true;
+        if (_wq[4] & HW_MEDIAN) { const s = _wq[5], d = wallSide(x, z) * Math.sign(r.TX[i] * ROADS.segs[s + 7] + r.TZ[i] * ROADS.segs[s + 8]); if (d < 1.2 || d > HW.hw) cross++; } }
+      used += on; }
+    return { routes, none, used, cross, shw };
+  })()`);
+  check('races use south highway and keep to their side', qs.none === 0 && qs.used > 30 && qs.cross === 0 && qs.shw > 30, JSON.stringify(qs));
 }
 {
   // the same loop as in the game, the player rides along behind the rival

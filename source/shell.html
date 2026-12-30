@@ -15,6 +15,22 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.4 -ap
 #tag{left:50%;bottom:2.2vh;transform:translateX(-50%);padding:.45em 1.1em;border-radius:1.2em;background:rgba(9,11,14,.62);color:#fff;white-space:nowrap}
 #map,#race,#ask,#big,#card{display:none;position:absolute;pointer-events:none}
 #map{left:1.6vh;bottom:1.6vh}
+#wmap{display:none;position:absolute;inset:0;z-index:20;flex-direction:column;gap:1vh;padding:1.4vh 1.8vh;box-sizing:border-box;background:rgba(6,8,10,.88);backdrop-filter:blur(6px);pointer-events:auto}
+#wmhdr,#wmftr{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}
+#wmtit{display:flex;align-items:baseline;gap:.9em}
+#wmtit strong{font-size:clamp(16px,2.5vh,24px);letter-spacing:.05em;text-transform:uppercase;color:#f5b81c}
+#wmpos{font-size:clamp(12px,1.7vh,16px);color:#ddd;opacity:.85;font-variant-numeric:tabular-nums}
+#wmctl{display:flex;gap:.5em;align-items:center}
+#wmctl button{font:inherit;font-size:.9em;font-weight:600;color:#ddd;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:1.4em;padding:.32em 1em;cursor:pointer}
+#wmctl button:hover{background:rgba(255,255,255,.2)}
+#wmctl #wmclose{background:#f5b81c;color:#111;border-color:#f5b81c}
+#wmctl #wmclose:hover{background:#ffc93b}
+#wmc{flex:1;min-height:0;width:100%;height:100%;display:block;border-radius:.7em;border:1px solid rgba(255,255,255,.2);background:#0c1217;cursor:grab;touch-action:none}
+#wmftr{font-size:clamp(11px,1.55vh,14px);color:#ccc}
+#wmleg{display:flex;gap:1.2em;align-items:center;flex-wrap:wrap}
+#wmleg i{display:inline-flex;align-items:center;gap:.45em;font-style:normal}
+#wmleg b{display:inline-block;width:.72em;height:.72em;border-radius:50%;border:1px solid #111}
+#wmhint{opacity:.75}
 #race{left:50%;top:1.6vh;transform:translateX(-50%);gap:1.4em;align-items:baseline;padding:.4em 1.4em;border-radius:1.4em;background:rgba(9,11,14,.62);color:#fff;font-size:clamp(13px,2.3vh,24px);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 #pos{font-size:1.5em;color:#f5b81c}
 #ask{left:50%;bottom:7.6vh;transform:translateX(-50%);padding:.45em 1.1em;border-radius:1.2em;background:rgba(9,11,14,.62);color:#fff;white-space:nowrap}
@@ -50,9 +66,14 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.4 -ap
 <body>
 <canvas id="c"></canvas>
 <div id="msg">loading…</div>
-<div id="hint">W Throttle - S Brake - A/D Steer - G Car - T AWD/RWD - C Camera - N Traffic - H Horn - R Reset</div>
+<div id="hint">W Throttle - S Brake - A/D Steer - G Car - T AWD/RWD - C Camera - N Traffic - H Horn - M Map - R Reset</div>
 <div id="dark"></div><canvas id="map"></canvas><div id="race"><span id="pos"></span><span id="left"></span><span id="gap"></span></div><div id="big"></div><div id="card"></div><div id="ask"></div>
 <canvas id="hg"></canvas><canvas id="hs"></canvas><div id="tag"></div>
+<div id="wmap">
+<div id="wmhdr"><div id="wmtit"><strong>World Map</strong><span id="wmpos"></span></div><div id="wmctl"><button id="wmzin" type="button" title="Zoom in">+</button><button id="wmzout" type="button" title="Zoom out">-</button><button id="wmfit" type="button" title="Fit whole world">Fit</button><button id="wmme" type="button" title="Center on player">Center</button><button id="wmclose" type="button" title="Close map (M or Esc)">Close</button></div></div>
+<canvas id="wmc"></canvas>
+<div id="wmftr"><span id="wmleg"><i><b style="background:#fff"></b>You</i><i><b style="background:#f5b81c"></b>Racer / Route</i><i><b style="background:#ff6b35"></b>Rival</i><i><b style="background:#dfe6ee"></b>Circuit</i></span><span id="wmhint">Drag pan · Scroll zoom · Dbl-click fit · M / Esc close</span></div>
+</div>
 <div id="ui"><div>
 <h1>Aero Team</h1>
 <p class="sub" id="spec">Ten cars, one open world</p>
@@ -86,7 +107,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px/1.4 -ap
 <tr><td>T</td><td>Switch AWD / RWD</td></tr>
 <tr><td>O</td><td>Cycle Time of Day</td></tr>
 <tr><td>N</td><td>Traffic and People: Off / Normal / Busy</td></tr>
-<tr><td>M</td><td>Mute / Unmute Audio</td></tr>
+<tr><td>M</td><td>Open / Close World Map</td></tr>
+<tr><td>U</td><td>Mute / Unmute Audio</td></tr>
 <tr><td>J</td><td>Performance HUD</td></tr>
 <tr><td>B</td><td>Benchmark (60 s Demo)</td></tr>
 <tr><td>F</td><td>Watch AI Showcase Lap</td></tr>

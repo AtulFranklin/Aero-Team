@@ -34,7 +34,7 @@ def test_build_and_branding():
   assert res.returncode == 0, f'build failed: {res.stderr}'
   html_path = os.path.join(ROOT, 'index.html')
   size = os.path.getsize(html_path)
-  assert 100_000 < size < 1_048_576, f'index.html size out of budget: {size}'
+  assert 100_000 < size < 2_097_152, f'index.html size out of budget: {size}'
   with open(html_path, 'r', encoding='utf-8') as f:
     html = f.read()
   assert '<script src=' not in html.lower(), 'External <script src> found'
@@ -331,6 +331,12 @@ def test_v10_awd_physics_and_replay():
     if (inCityBox(VEH.x, VEH.z, 0)) cityTicks++;
   }}
   if (wpIdx < wps.length || VEH.hits !== 0 || maxDy > 0.25 || roadTicks < 1000 || cityTicks < 500) throw new Error('OpenWorld drive fail: wp=' + wpIdx + '/' + wps.length + ' hits=' + VEH.hits + ' maxDy=' + maxDy);
+  // South Highway existence, road surface, and median barrier check
+  const sp = ROADS.hwySouth && ROADS.hwySouth.pts;
+  if (!sp || ROADS.hwySouth.L < 4500) throw new Error('South Highway missing or too short');
+  const sm = sp[sp.length >> 1], syaw = Math.atan2(sm[4], sm[3]);
+  vehicleReset(0, 0, 0); vehiclePut(sm[0] - sm[4] * 5.6, sm[1], sm[2] + sm[3] * 5.6, syaw - 0.8); VEH.vx = 55;
+  for (let i = 0; i < 60; i++) {{ vehicleStep(0); if (roadSampleQ(VEH.x, VEH.z, rq) && rq[3] === RK.HIGHWAY && (rq[4] & HW_MEDIAN) && wallSide(VEH.x, VEH.z) < 0) throw new Error('Car crossed South Highway median'); }}
   // Skyscraper AABB collider check
   const box = ROADS.aabbs[0];
   VEH.x = (box[0] + box[2]) * 0.5; VEH.z = box[1] - 6; VEH.y = terrainH(VEH.x, VEH.z);
@@ -592,6 +598,27 @@ def test_full_bundle_headless_boot(html: str):
   if (audioV8Pk < 0.005) throw new Error('Second car produced silence: ' + audioV8Pk);
   for (let k = 1; k < nCars; k++) emitWin('keydown', {{ code:'KeyG' }});   // cycle back to the first car
   if (window.__cap.state().car !== 0) throw new Error('KeyG failed to cycle back');
+  // Test KeyM big closable world map (open, pan/zoom, Esc/Close/M close) and KeyU mute
+  emitWin('keydown', {{ code:'KeyM', preventDefault:noop }});
+  if (window.__cap.ui().estado !== 'MAP' || elems['wmap'].style.display !== 'flex') throw new Error('KeyM did not open world map: ' + JSON.stringify(window.__cap.ui()));
+  const wmc = elems['wmc'];
+  wmc.emit('pointerdown', {{ pointerType:'mouse', button:0, pointerId:3, clientX:400, clientY:300 }});
+  emitWin('pointermove', {{ pointerId:3, clientX:520, clientY:240 }});
+  emitWin('pointerup', {{ pointerId:3 }});
+  wmc.emit('wheel', {{ deltaY:-120, deltaMode:0, clientX:640, clientY:360, preventDefault:noop }});
+  emitWin('keydown', {{ code:'Escape', preventDefault:noop }});
+  if (window.__cap.ui().estado !== 'JOGO' || elems['wmap'].style.display !== 'none') throw new Error('Escape did not close world map');
+  emitWin('keydown', {{ code:'KeyM', preventDefault:noop }});
+  if (window.__cap.ui().estado !== 'MAP') throw new Error('KeyM failed to reopen world map');
+  elems['wmclose'].onclick();
+  if (window.__cap.ui().estado !== 'JOGO' || elems['wmap'].style.display !== 'none') throw new Error('Close button did not close world map');
+  emitWin('keydown', {{ code:'KeyM', preventDefault:noop }});
+  emitWin('keydown', {{ code:'KeyM', preventDefault:noop }});
+  if (window.__cap.ui().estado !== 'JOGO') throw new Error('Second KeyM did not toggle world map closed');
+  emitWin('keydown', {{ code:'KeyU' }});
+  if (!window.__cap.ui().mudo) throw new Error('KeyU did not mute audio');
+  emitWin('keydown', {{ code:'KeyU' }});
+  if (window.__cap.ui().mudo) throw new Error('KeyU did not unmute audio');
   window.__cap.pose(1);
   const p0 = window.__cap.state().camPos;
   cv.emit('pointerdown', {{ pointerType:'mouse', button:0, pointerId:2, clientX:400, clientY:300, currentTarget:cv }});

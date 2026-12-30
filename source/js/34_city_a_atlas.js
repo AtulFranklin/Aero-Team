@@ -70,7 +70,7 @@ const FONTS = {
   round: s => `800 ${s}px "Arial Rounded MT Bold","Chalkboard SE","Trebuchet MS",Verdana,sans-serif`,
 };
 const ATLAS_W = 2048,
-  ATLAS_H = 3840;
+  ATLAS_H = 4096;
 const hexLin = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
 
 function cityAtlasBuild() {
@@ -248,6 +248,11 @@ function roadSigns(g, panel, text) {
   big('hwExitR', 1, 'DOWNTOWN', 'CITY LINK  →', HY);
   big('hwExitL', 2, 'DOWNTOWN', '←  CITY LINK', HY);
   big('hwMaple', 3, 'MAPLE RIDGE', 'FERNHILL  ↑', HY);
+  const HY2 = 3820; // south highway row
+  big('hwSouth', 0, 'SOUTH HIGHWAY', 'WEST LOOP  ↑', HY2);
+  big('hwSouthL', 1, 'SOUTH HIGHWAY', '←  WEST LOOP', HY2);
+  big('hwSouthR', 2, 'SOUTH HIGHWAY', 'EAST HWY  →', HY2);
+  big('hwForest', 3, 'FOREST LOOP', 'LAKESIDE  ↑', HY2);
   // small signs, clear outside the plate shape
   const y = 2010,
     at = i => i * 170,

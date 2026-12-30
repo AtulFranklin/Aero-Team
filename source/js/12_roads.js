@@ -401,7 +401,7 @@ function roadSampleQ(x, z, out) {
       past = -t * S[o + 6];
       t = 0;
     } else if (t > 1) {
-      if (S[o + 12]) continue; // a leaning mouth stops at the edge it meets
+      if (S[o + 12] && t > 1.025) continue; // a leaning mouth stops near the edge it meets
       past = (t - 1) * S[o + 6];
       t = 1;
     }

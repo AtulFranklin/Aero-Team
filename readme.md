@@ -30,7 +30,7 @@ Building on the original circuit foundation from `uno-com-escada`, this fork exp
 
 * **Full City (Port Aero):** Multiple distinct districts (Old Town, Downtown, Westgate, Northside, Grand Avenue, Meridian Park, Foundry Quarter, Eastgate Heights) with skyscrapers, mid-rise blocks, brick lanes, storefronts with 3D parallax interiors, parks, plazas, a petrol station, parking lots, traffic lights, and street furniture.
 * **Suburbs:** Residential neighborhoods (Fernhill and Maple Ridge) featuring winding streets, cul-de-sacs, driveways, yards, fences, pools, playgrounds, a school, and six distinct procedural house plans.
-* **Highways & River Bridge:** A multi-lane East Highway with guardrails, overhead gantries, and a cable-stayed bridge spanning a procedural river valley.
+* **Highways & River Bridge:** Multi-lane East and South Highways with guardrails, overhead gantries, and a cable-stayed bridge spanning a procedural river valley, forming an outer loop around the city, circuit, and suburbs.
 * **8 Drivable Cars:** Toro V10 Stradale, Aero GT8 Fastback, Scarlatto V8 Berlinetta, Kaizen R6, Nordring S6 Coupe, Aurelian V12 Limousine, Kestrel T4 Liftback, and Zephyr TT8, each with its own body geometry, interior, wheel design, physics profile, and engine sound.
 * **AI Street Racing & Circuit Field:** Challenge roving sports cars in traffic by pulling up next to them and honking twice (or pick a rival from the pause menu). The game dynamically plots a point-to-point route across the road network with glowing checkpoints, braking chevrons, and a finish gantry. The GP circuit also features an active field of AI racers with pit stops.
 * **Living World:** Pooled AI traffic (hatchbacks, sedans, SUVs, vans, taxis, and sports cars) obeying traffic lights and intersections, parked cars that wake up with physics when hit, and animated pedestrians walking sidewalks and crossing at crosswalks.
@@ -114,7 +114,8 @@ All audio is synthesized in real time using the **Web Audio API** via a custom *
 | **Pause / Menu** | `Esc` | `Start` |
 | **Next Car / Drivetrain / Paint** | `G` / `T` / `P` | - |
 | **Traffic & Pedestrians** | `N` (Off / Normal / Busy) | - |
-| **Mute Audio / Perf HUD** | `M` / `J` | - |
+| **World Map / Perf HUD** | `M` / `J` | - |
+| **Mute Audio / Time of Day** | `U` / `O` | - |
 | **Benchmark (60s) / AI Lap** | `B` / `F` | - |
 | **Studio Camera Poses** | `1` to `6` | - |
 | **Orbit / Zoom Camera** | Mouse Drag / Scroll / Double-Click | - |

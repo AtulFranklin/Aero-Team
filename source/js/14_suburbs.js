@@ -200,6 +200,9 @@ function suburbRoadsBuild() {
     { name: 'Lakeside', kind: 'country', box: [-950, -300, 1300, 1300] },
     { name: 'East Highway', kind: 'country', box: [1740, -1900, 2300, -330] },
     { name: 'River Bend', kind: 'country', box: [1120, -330, 2300, 800] },
+    { name: 'South Highway', kind: 'country', box: [-1380, -620, -950, 1650] },
+    { name: 'South Highway', kind: 'country', box: [-950, 1300, 1850, 1650] },
+    { name: 'South Highway', kind: 'country', box: [1300, 500, 1850, 1300] },
   );
 }
 // [corner before the end, end point]

@@ -47,6 +47,32 @@ const HW_CTRL_S = [
   [1114, -41],
   [1094, -47],
 ];
+const SHW = {
+  name: 'SOUTH HIGHWAY',
+  west: 3, // south half of the west country road
+  eastAt: [1716, 449], // T-junction on East Highway
+  to: [-795, -427], // T-junction on the west road
+  gap: 6, // half length of the T-junction pad on East Highway
+};
+const SHW_CTRL = [
+  [1782, 545],
+  [1808, 650],
+  [1790, 795],
+  [1705, 985],
+  [1545, 1185],
+  [1290, 1365],
+  [950, 1480],
+  [540, 1545],
+  [60, 1550],
+  [-440, 1480],
+  [-880, 1305],
+  [-1150, 1035],
+  [-1250, 680],
+  [-1250, 270],
+  [-1200, -90],
+  [-1090, -295],
+  [-945, -390],
+];
 // ground without the river, the road profile must not dive into the valley
 const dryH = (x, z) => landRaw(x, z);
 
@@ -73,7 +99,8 @@ function hwyPlan() {
     near = (x, z) => pts.reduce((m, p, i) => (Math.hypot(p[0] - x, p[2] - z) < Math.hypot(pts[m][0] - x, pts[m][2] - z) ? i : m), 0);
   const i0 = near(B.x, B.z),
     i1 = near(B.x1, B.z1),
-    it = near(HW.from[0] + 220, HW.door[1]);
+    it = near(HW.from[0] + 220, HW.door[1]),
+    itS = near(...SHW.eastAt);
   B.L = pts[i1][5] - pts[i0][5];
   B.s0 = pts[i0][5];
   [B.x, , B.z] = pts[i0];
@@ -85,6 +112,7 @@ function hwyPlan() {
       [pts[it][5], dryH(pts[it][0], pts[it][2]) + 0.4, 24],
       [pts[i0][5], B.y, 10],
       [pts[i1][5], B.y1, 10],
+      [pts[itS][5], dryH(pts[itS][0], pts[itS][2]) + 0.4, 22],
       [line.L, T.y, 16],
     ],
     dryH,
@@ -99,11 +127,11 @@ function hwyPlan() {
     { slim, taper, gap } = HW;
   pts.forEach((p, i) => {
     const end = Math.min(i, N - i),
-      cut = Math.abs(i - it) <= gap;
+      cut = Math.abs(i - it) <= gap || Math.abs(i - itS) <= SHW.gap;
     p[6] = lerp(HW.slimHw, HW.hw, smooth(slim, slim + taper, end));
     p[7] = (i >= i0 && i <= i1 ? HW_DECK : 0) | (end >= slim + taper && !cut ? HW_MEDIAN : 0) | (i >= i0 - 44 && i <= i1 + 20 ? HW_RAIL : 0);
   });
-  ROADS.hwy = { pts, T, it, i0, i1, side };
+  ROADS.hwy = { pts, T, it, itS, i0, i1, side };
   // street from the rim of the city, square on both ends
   const x0 = HW.door[0] + ROAD_HW[RK.AVENUE] + CITY_R,
     x1 = pts[it][0] - HW.hw - TEE_R,
@@ -120,6 +148,49 @@ function hwyPlan() {
     dryH,
   );
   boundsGrow(pts.map(p => [p[0], p[2]]));
+  southHwyPlan();
+}
+// south highway: branches off East Highway south of the bridge and wraps around the circuit to the west country road
+function southHwyPlan() {
+  const E = ROADS.hwy.pts[ROADS.hwy.itS],
+    enx = E[4],
+    enz = -E[3],
+    W = hwyFoot(ROADS.list[SHW.west], SHW.to),
+    wnx = -W.tz,
+    wnz = W.tx,
+    eReach = HW.hw + TEE_R,
+    wReach = ROAD_HW[RK.COUNTRY] + TEE_R,
+    pts = roadPts(
+      roadPath([
+        ...[0, 18, 36].map(d => [E[0] + enx * (eReach + d), E[2] + enz * (eReach + d)]),
+        ...SHW_CTRL,
+        ...[36, 18, 0].map(d => [W.x + wnx * (wReach + d), W.z + wnz * (wReach + d)]),
+      ]),
+    ),
+    line = { pts, L: pts[pts.length - 1][5] };
+  roadDrape(
+    line,
+    [
+      [0, E[1], 16],
+      [line.L, W.y, 16],
+    ],
+    dryH,
+    HW.grade,
+  );
+  const N = pts.length - 1,
+    { slim, taper } = HW,
+    rail = new Uint8Array(pts.length);
+  for (let i = slim + taper; i <= N - slim - taper; i++) {
+    if (pts[i][1] - dryH(pts[i][0], pts[i][2]) > 1.8)
+      for (let k = Math.max(slim + taper, i - 8); k <= Math.min(N - slim - taper, i + 8); k++) rail[k] = 1;
+  }
+  pts.forEach((p, i) => {
+    const end = Math.min(i, N - i);
+    p[6] = lerp(HW.slimHw, HW.hw, smooth(slim, slim + taper, end));
+    p[7] = (end >= slim + taper ? HW_MEDIAN : 0) | (rail[i] ? HW_RAIL : 0);
+  });
+  ROADS.hwySouth = { pts, W, L: line.L };
+  boundsGrow(pts.map(p => [p[0], p[2]]));
 }
 // closest point of a road: index, position, heading, distance along it
 function hwyFoot(r, [x, z]) {
@@ -132,34 +203,38 @@ const hwySlice = (pts, i0, i1) => pts.slice(i0, i1 + 1).map(p => [p[0], p[1], p[
 // ---- pieces ----
 // c = junction on the suburb loop. slim end, taper, main, city link, main, taper, slim end
 function hwyBuild(c) {
-  const { pts, T, it, side } = ROADS.hwy,
+  const { pts, T, it, itS } = ROADS.hwy,
     N = pts.length - 1,
     { slim, taper, gap } = HW,
-    pad = (i0, i1) => ROADS.pads.push({ kind: RK.HIGHWAY, hw: HW.hw, pts: hwySlice(pts, i0, i1) }),
-    piece = (i0, i1, wide) =>
-      roadAdd(RK.HIGHWAY, hwySlice(pts, i0, i1), {
-        name: HW.name,
+    pad = (P, i0, i1) => ROADS.pads.push({ kind: RK.HIGHWAY, hw: HW.hw, pts: hwySlice(P, i0, i1) }),
+    piece = (P, i0, i1, wide, name = HW.name) =>
+      roadAdd(RK.HIGHWAY, hwySlice(P, i0, i1), {
+        name,
         ...(wide ? { mid: HW.mid } : { hw: HW.slimHw, lanes: HW.slimLanes }),
       }),
-    seam = (i0, i1, a, b) => {
-      const p = pts[(i0 + i1) >> 1],
+    seam = (P, i0, i1, a, b) => {
+      const p = P[(i0 + i1) >> 1],
         j = junctionAdd(p[0], p[2], p[1], 'seam', p[6]);
-      pad(i0, i1);
+      pad(P, i0, i1);
       roadArm(j, a, 1);
       roadArm(j, b, 0);
     };
-  const north = piece(0, slim),
-    main = [piece(slim + taper, it - gap, true), piece(it + gap, N - slim - taper, true)],
-    south = piece(N - slim, N);
+  const north = piece(pts, 0, slim),
+    main = [
+      piece(pts, slim + taper, it - gap, true),
+      piece(pts, it + gap, itS - SHW.gap, true),
+      piece(pts, itS + SHW.gap, N - slim - taper, true),
+    ],
+    south = piece(pts, N - slim, N);
   roadArm(c, north, 0);
   flareAdd(pts[0], -1, SUB.flare, RK.SUBURB, false, HW.slimHw);
-  seam(slim, slim + taper, north, main[0]);
-  seam(N - slim - taper, N - slim, main[1], south);
+  seam(pts, slim, slim + taper, north, main[0]);
+  seam(pts, N - slim - taper, N - slim, main[2], south);
   // city link
   const q = pts[it],
     link = ROADS.list[HW.link],
     j = junctionAdd(q[0], q[2], q[1], 'tee', HW.hw);
-  pad(it - gap, it + gap);
+  pad(pts, it - gap, it + gap);
   roadArm(j, main[0], 1);
   roadArm(j, main[1], 0);
   roadArm(j, HW.link, 1);
@@ -172,6 +247,36 @@ function hwyBuild(c) {
   flareAdd(pts[N], 1, TEE_R, RK.COUNTRY, false, HW.slimHw);
   flareLean(ROADS.list[HW.east], T.k, pts[N]);
   ROADS.hwy.main = main;
+  southHwyBuild(pad, piece, seam);
+}
+function southHwyBuild(pad, piece, seam) {
+  const { pts: sPts, W } = ROADS.hwySouth,
+    { pts: ePts, itS, main } = ROADS.hwy,
+    { slim, taper } = HW,
+    sN = sPts.length - 1,
+    reach = HW.slimHw + TEE_R;
+  const sEast = piece(sPts, 0, slim, false, SHW.name),
+    sMain = piece(sPts, slim + taper, sN - slim - taper, true, SHW.name),
+    sWest = piece(sPts, sN - slim, sN, false, SHW.name);
+  // T-junction on East Highway
+  const E = ePts[itS],
+    jS = junctionAdd(E[0], E[2], E[1], 'tee', HW.hw);
+  pad(ePts, itS - SHW.gap, itS + SHW.gap);
+  roadArm(jS, main[1], 1);
+  roadArm(jS, main[2], 0);
+  roadArm(jS, sEast, 0);
+  flareAdd(sPts[0], -1, TEE_R, RK.COUNTRY, false, HW.slimHw);
+  flareLean(ROADS.hwy, itS, [sPts[0][0], sPts[0][1], sPts[0][2], -sPts[0][3], -sPts[0][4]]);
+  seam(sPts, slim, slim + taper, sEast, sMain);
+  seam(sPts, sN - slim - taper, sN - slim, sMain, sWest);
+  // T-junction on the west country road (stays in one piece)
+  const wJ = junctionAdd(W.x, W.z, W.y, 'tee', ROAD_HW[RK.COUNTRY], { mid: SHW.west }),
+    wReach = reach + 2;
+  roadArm(wJ, sWest, 1);
+  ROADS.junctions[wJ].arms.push({ ri: SHW.west, s: W.s - wReach, dir: -1 }, { ri: SHW.west, s: W.s + wReach, dir: 1 });
+  flareAdd(sPts[sN], 1, TEE_R, RK.COUNTRY, false, HW.slimHw);
+  flareLean(ROADS.list[SHW.west], W.k, sPts[sN]);
+  ROADS.hwySouth.main = sMain;
 }
 
 // ---- ground under the bridge ----
@@ -204,7 +309,6 @@ const wallLook = (x, z, y) =>
 function collideWalls() {
   const V = VEH,
     P = VP;
-  if (V.x < RIVER.x0) return;
   const look = wallLook(V.x, V.z, V.y);
   if (!look) {
     if (_wq[4] & HW_DECK) collideAbutment();
@@ -240,7 +344,6 @@ function collideAbutment() {
 }
 // did a sliding car run into a barrier between two spots
 function wallBetween(x0, z0, x1, z1, y, m) {
-  if (x1 < RIVER.x0) return false;
   const look = wallLook(x1, z1, y);
   if (!look) return false;
   const a = wallSide(x0, z0),

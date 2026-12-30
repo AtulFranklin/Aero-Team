@@ -1,8 +1,8 @@
 // Interface do jogo aberto por uma pessoa (GAME.ui): tela de início, pausa, benchmark, volta roteirizada para assistir,
 // poses, teclas de ferramenta e leitura do controle. Nas ferramentas de trabalho/ (captura, poses, teste, medição) nada
 // disto é ligado: sem menu, sem painel, sem som.
-const ST = { INICIO: 0, JOGO: 1, PAUSA: 2, BENCH: 3, FITA: 4, RESULT: 5, POSE: 6 };
-const UI = { st: ST.INICIO, back: ST.JOGO, el: null, tag: null, res: null, b0: null, b1: null, bench: null, benchN: 0, padPrev: 0, padN: 0, pose: -1, stats: false, warm: false, car: 0, swatches: [], drvBtns: [], carBtns: [], timeBtns: [], tmh: null, drvTm: 0 };
+const ST = { INICIO: 0, JOGO: 1, PAUSA: 2, BENCH: 3, FITA: 4, RESULT: 5, POSE: 6, MAP: 7 };
+const UI = { st: ST.INICIO, back: ST.JOGO, mapBack: ST.JOGO, el: null, tag: null, res: null, b0: null, b1: null, bench: null, benchN: 0, padPrev: 0, padN: 0, pose: -1, stats: false, warm: false, car: 0, swatches: [], drvBtns: [], carBtns: [], timeBtns: [], tmh: null, drvTm: 0 };
 const $ = id => document.getElementById(id);
 function uiDriveSet(rwd) {
   VEH.rwd = rwd ? 1 : 0;
@@ -129,7 +129,7 @@ function uiInit() {
 }
 function uiSet(st) {
   const menu = st === ST.INICIO || st === ST.PAUSA || st === ST.RESULT;
-  if (!menu) GS.roam = st === ST.JOGO;
+  if (!menu && st !== ST.MAP) GS.roam = st === ST.JOGO;
   UI.st = st; UI.el.style.display = menu ? 'flex' : 'none'; UI.el.className = st === ST.INICIO ? 'ini' : '';
   UI.b0.textContent = st === ST.INICIO ? 'Drive' : st === ST.RESULT ? 'Resume Driving' : 'Resume';
   UI.b1.style.display = st === ST.INICIO ? 'none' : ''; UI.b1.textContent = st === ST.RESULT ? 'Repeat Benchmark' : 'Benchmark';
@@ -138,9 +138,18 @@ function uiSet(st) {
   UI.tag.style.display = UI.tag.textContent ? 'block' : 'none';
   hudShow(st === ST.JOGO || st === ST.FITA || (st === ST.PAUSA && UI.back !== ST.BENCH));
   raceHudShow(st === ST.JOGO); if (menu) { raceMenuFill(); uiTimeUpdate(); }
+  if (typeof worldMapShow === 'function') worldMapShow(st === ST.MAP);
   sndRun(st === ST.JOGO || st === ST.FITA || st === ST.BENCH);
-  if (menu) UI.b0.focus(); else UI.b0.blur();
+  if (menu) UI.b0.focus(); else { UI.b0.blur(); if (st === ST.MAP && typeof worldMapFocus === 'function') worldMapFocus(); }
   _lastT = 0;
+}
+function uiMap(on) {
+  if (on) {
+    if (UI.st === ST.MAP || UI.st === ST.BENCH) return;
+    UI.mapBack = UI.st;
+    if (typeof GS !== 'undefined') GS.held = 0;
+    uiSet(ST.MAP);
+  } else if (UI.st === ST.MAP) uiSet(UI.mapBack);
 }
 function uiPause() { if (UI.st === ST.BENCH) benchStop(); UI.back = UI.st === ST.FITA ? ST.FITA : ST.JOGO; uiSet(ST.PAUSA); }
 function uiResume() {
@@ -156,7 +165,9 @@ function uiTraffic() {
 function uiKey(e) {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   const c = e.code, st = UI.st;
-  if (c === 'KeyM') { sndMute(!SND.mute); return; }
+  if (c === 'KeyM') { uiMap(st !== ST.MAP); if (e.preventDefault) e.preventDefault(); return; }
+  if (c === 'KeyU') { sndMute(!SND.mute); uiToast(SND.mute ? 'Audio muted' : 'Audio unmuted'); return; }
+  if (st === ST.MAP) { if (c === 'Escape') { uiMap(false); if (e.preventDefault) e.preventDefault(); } return; }
   if (c === 'KeyT') { uiDriveSet(VEH.rwd ? 0 : 1); return; }
   if (c === 'KeyG' && raceOn()) { uiToast('The car stays until the race is over'); return; }
   if (c === 'KeyG') { uiCarSet((UI.car + 1) % CAR_LIST.length, false); return; }
@@ -218,7 +229,7 @@ function padApply() {
 // botões de menu do controle, na borda: Start abre/fecha o menu; X assume o volante durante a volta roteirizada
 function padMenu(edge) {
   if (UI.warm) return;
-  if (edge & 512) { if (UI.st === ST.JOGO || UI.st === ST.FITA || UI.st === ST.BENCH) uiPause(); else if (UI.st !== ST.INICIO) uiResume(); }
+  if (edge & 512) { if (UI.st === ST.MAP) uiMap(false); else if (UI.st === ST.JOGO || UI.st === ST.FITA || UI.st === ST.BENCH) uiPause(); else if (UI.st !== ST.INICIO) uiResume(); }
   else if (UI.st === ST.FITA) uiDrive();
 }
 // Aquece o JIT das funções novas que rodam uma vez por quadro (controle, painel, estatísticas): são baratas, e sem isto o V8
@@ -239,7 +250,7 @@ function uiWarmup() {
 function uiFrame() {
   if (UI.padN) padPoll();
   const st = UI.st;
-  return st === ST.INICIO || st === ST.PAUSA || st === ST.RESULT || st === ST.POSE;
+  return st === ST.INICIO || st === ST.PAUSA || st === ST.RESULT || st === ST.POSE || st === ST.MAP;
 }
 // chamado depois de simular e renderizar o quadro
 function uiAfter() {

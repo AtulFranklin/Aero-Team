@@ -309,7 +309,7 @@ function roadRibbonBuild(mb, rs) {
     roadStripMesh(mb, rs, mid, r.kind, RZ_LANE, {});
     roadStripMesh(mb, rs, far, r.kind, RZ_END, { stop: stop(r.j1) });
   }
-  for (const p of ROADS.pads) if (p.kind === RK.HIGHWAY) hwyRibbon(mb, rs, p, p.pts.length > 12 ? RZ_LANE : RZ_PAD); else roadStripMesh(mb, rs, roadRows(p.pts, p.hw), p.kind, RZ_PAD, { shoulder: p.kind === RK.COUNTRY });
+  for (const p of ROADS.pads) if (p.kind === RK.HIGHWAY) hwyRibbon(mb, rs, p, p.pts.length > 16 ? RZ_LANE : RZ_PAD); else roadStripMesh(mb, rs, roadRows(p.pts, p.hw), p.kind, RZ_PAD, { shoulder: p.kind === RK.COUNTRY });
   for (const f of ROADS.flares) flareMesh(mb, rs, f);
   for (const J of ROADS.junctions) if (J.city) padMesh(mb, rs, J); else if (J.kind === 'end') bulbMesh(mb, rs, J);
   WORLD.stats.tris.ribbon = mb.ni / 3; WORLD.stats.ranges.ribbon = rs.r.length;

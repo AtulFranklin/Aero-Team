@@ -8,22 +8,29 @@ const HW_SIGNS = [
   [0.1, 1, ['hwBridge']],
   [0.26, 1, ['hwBridge', 'hwExitR']],
   [0.45, 1, ['gTrack']],
-  [0.78, -1, ['hwBridge']],
+  [0.67, 1, ['hwSouthL', 'hwBridge']],
+  [0.78, -1, ['hwBridge', 'hwSouthR']],
   [0.4, -1, ['hwExitL', 'hwMaple']],
+];
+const SHW_SIGNS = [
+  [0.14, 1, ['hwSouth']],
+  [0.52, 1, ['hwSouth', 'gTrack']],
+  [0.85, 1, ['hwForest']],
+  [0.82, -1, ['hwBridge']],
+  [0.46, -1, ['hwSouthR', 'hwBridge']],
+  [0.12, -1, ['hwBridge', 'hwExitR']],
 ];
 const PYL = { at: 0.25, top: 64, base: 15.8, foot: 14, head: 2.4, stays: 10, first: 16 }; // share of the span, metres over the deck, half spreads
 
-// edge rows of the highway line, k = 1 right side, -1 left, n points away from the middle
-function hwyRows(i0, i1, k, step) {
-  const P = ROADS.hwy.pts,
-    out = [];
+// edge rows of a highway line, k = 1 right side, -1 left, n points away from the middle
+function hwyRows(P, i0, i1, k, step) {
+  const out = [];
   for (let i = i0; i < i1; i += step) out.push(P[i]);
   out.push(P[i1]);
   return out.map(p => [p[0], p[1], p[2], -p[4] * k, p[3] * k]);
 }
 // calls fn(i0, i1) for every run of points with these look bits, in pieces short enough to cull
-function hwyRuns(test, fn) {
-  const P = ROADS.hwy.pts;
+function hwyRuns(P, test, fn) {
   for (let i = 0; i < P.length - 1; i++) {
     let e = i;
     while (e < P.length - 1 && e - i < 40 && test(P[e][7]) && test(P[e + 1][7])) e++;
@@ -40,43 +47,49 @@ function profile(b, rows, pts) {
 function hwyBarriers(S, done) {
   const b = S.b,
     out = HW.hw + HW.rail;
-  hwyRuns(
-    l => l & HW_MEDIAN,
-    (i0, i1) => {
-      S.mat(CTM.WALL, CONCRETE, WALL.CONCRETE | CLEAN);
-      for (const k of [1, -1])
-        profile(b, hwyRows(i0, i1, k, 2), [
-          [0, 0.92],
-          [0.09, 0.92],
-          [0.14, 0.34],
-          [0.3, 0.12],
-          [0.3, -0.05],
-        ]);
-      for (let i = i0 + ((HW_LAMP - (i0 % HW_LAMP)) % HW_LAMP); i < i1; i += HW_LAMP) hwyLamp(S, ROADS.hwy.pts[i]);
-      done(1100, 3);
-    },
-  );
-  hwyRuns(
-    l => (l & (HW_RAIL | HW_DECK)) === HW_RAIL,
-    (i0, i1) => {
-      for (const k of [1, -1]) {
-        const R = hwyRows(i0, i1, k, 1);
-        S.mat(CTM.PAINT, STEEL, 100, 170);
-        for (const s of [1, -1]) {
-          const back = R.map(r => [r[0] + r[3] * out, r[1], r[2] + r[4] * out, r[3] * -s, r[4] * -s]);
-          profile(b, back, [
-            [0, 0.8],
-            [0.06, 0.72],
-            [0.01, 0.62],
-            [0.06, 0.52],
-            [0, 0.44],
+  for (const h of [ROADS.hwy, ROADS.hwySouth]) {
+    if (!h) continue;
+    const P = h.pts;
+    hwyRuns(
+      P,
+      l => l & HW_MEDIAN,
+      (i0, i1) => {
+        S.mat(CTM.WALL, CONCRETE, WALL.CONCRETE | CLEAN);
+        for (const k of [1, -1])
+          profile(b, hwyRows(P, i0, i1, k, 2), [
+            [0, 0.92],
+            [0.09, 0.92],
+            [0.14, 0.34],
+            [0.3, 0.12],
+            [0.3, -0.05],
           ]);
+        for (let i = i0 + ((HW_LAMP - (i0 % HW_LAMP)) % HW_LAMP); i < i1; i += HW_LAMP) hwyLamp(S, P[i]);
+        done(1100, 3);
+      },
+    );
+    hwyRuns(
+      P,
+      l => (l & (HW_RAIL | HW_DECK)) === HW_RAIL,
+      (i0, i1) => {
+        for (const k of [1, -1]) {
+          const R = hwyRows(P, i0, i1, k, 1);
+          S.mat(CTM.PAINT, STEEL, 100, 170);
+          for (const s of [1, -1]) {
+            const back = R.map(r => [r[0] + r[3] * out, r[1], r[2] + r[4] * out, r[3] * -s, r[4] * -s]);
+            profile(b, back, [
+              [0, 0.8],
+              [0.06, 0.72],
+              [0.01, 0.62],
+              [0.06, 0.52],
+              [0, 0.44],
+            ]);
+          }
+          for (const r of R) S.at(r[0] + r[3] * out, r[1], r[2] + r[4] * out, r[3], r[4], () => S.box(0.03, 0.13, -0.6, 0.76, -0.05, 0.05));
         }
-        for (const r of R) S.at(r[0] + r[3] * out, r[1], r[2] + r[4] * out, r[3], r[4], () => S.box(0.03, 0.13, -0.6, 0.76, -0.05, 0.05));
-      }
-      done(500, 3);
-    },
-  );
+        done(500, 3);
+      },
+    );
+  }
 }
 // lamp in the median with an arm over each carriageway
 function hwyLamp(S, p) {
@@ -92,25 +105,28 @@ function hwyLamp(S, p) {
 }
 // post on the outside, arm over one carriageway, x runs to the right of travel, panels face the traffic
 function hwyGantries(S, done) {
-  const P = ROADS.hwy.pts;
-  for (const [u, dir, names] of HW_SIGNS) {
-    const p = P[Math.round(u * (P.length - 1))],
-      post = HW.hw + 1.1;
-    S.at(p[0], p[1], p[2], -p[4] * dir, p[3] * dir, () => {
-      S.mat(CTM.PAINT, STEEL, 110, 150);
-      S.cyl(post, 0, -1.5, 8.7, 0.22, 0.17, 10);
-      for (const y of [7.1, 8.4]) S.box(1.6, post, y - 0.09, y + 0.09, -0.09, 0.09);
-      for (let x = 1.7; x < post; x += 1.6) S.box(x - 0.04, x + 0.04, 7.1, 8.4, -0.05, 0.05);
-      names.forEach((n, k) => {
-        const x = names.length > 1 ? 4 + k * 5.2 : 5.6;
-        S.mat(CTM.PAINT, [0.3, 0.31, 0.32], 110, 150);
-        S.box(x - 2.5, x + 2.5, 6.9, 8.6, 0.1, 0.15);
-        S.sign(n, x, 6.9, 0.17, 5, 1.7, 34);
+  const emit = (P, signs) => {
+    for (const [u, dir, names] of signs) {
+      const p = P[Math.round(u * (P.length - 1))],
+        post = HW.hw + 1.1;
+      S.at(p[0], p[1], p[2], -p[4] * dir, p[3] * dir, () => {
+        S.mat(CTM.PAINT, STEEL, 110, 150);
+        S.cyl(post, 0, -1.5, 8.7, 0.22, 0.17, 10);
+        for (const y of [7.1, 8.4]) S.box(1.6, post, y - 0.09, y + 0.09, -0.09, 0.09);
+        for (let x = 1.7; x < post; x += 1.6) S.box(x - 0.04, x + 0.04, 7.1, 8.4, -0.05, 0.05);
+        names.forEach((n, k) => {
+          const x = names.length > 1 ? 4 + k * 5.2 : 5.6;
+          S.mat(CTM.PAINT, [0.3, 0.31, 0.32], 110, 150);
+          S.box(x - 2.5, x + 2.5, 6.9, 8.6, 0.1, 0.15);
+          S.sign(n, x, 6.9, 0.17, 5, 1.7, 34);
+        });
       });
-    });
-    solidAdd(p[0] - p[4] * dir * post, p[2] + p[3] * dir * post, 0.3, SOLID_FIRM);
-    done(900, 3);
-  }
+      solidAdd(p[0] - p[4] * dir * post, p[2] + p[3] * dir * post, 0.3, SOLID_FIRM);
+      done(900, 3);
+    }
+  };
+  emit(ROADS.hwy.pts, HW_SIGNS);
+  if (ROADS.hwySouth) emit(ROADS.hwySouth.pts, SHW_SIGNS);
 }
 
 // board on two posts right of the road where the highway begins
@@ -132,6 +148,11 @@ function hwyBoards(S, done) {
   board(P[12], 1, HW.slimHw + 3.2, 'hwBridge');
   board(P[P.length - 13], -1, HW.slimHw + 3.2, 'hwBridge');
   board(roadAt(link, 40), 1, link.hw + 3.2, 'hwBridge');
+  if (ROADS.hwySouth) {
+    const Q = ROADS.hwySouth.pts;
+    board(Q[12], 1, HW.slimHw + 3.2, 'hwSouth');
+    board(Q[Q.length - 13], -1, HW.slimHw + 3.2, 'hwSouthR');
+  }
 }
 
 // ---- water ----
@@ -184,7 +205,7 @@ function bridgeDeck(S, done) {
   for (let i = i0; i < i1; i += 40) {
     const e = Math.min(i1, i + 40);
     for (const k of [1, -1]) {
-      const R = hwyRows(i, e, k, 2);
+      const R = hwyRows(ROADS.hwy.pts, i, e, k, 2);
       S.mat(CTM.WALL, CONCRETE, WALL.CONCRETE | CLEAN);
       profile(b, R, [
         [w, -0.02],
